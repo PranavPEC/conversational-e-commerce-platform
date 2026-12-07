@@ -32,5 +32,15 @@ const productSchema = new mongoose.Schema({
     timestamps:true
 });
 
+// ── Indexes that back pagination ──
+// skip/limit pagination always sorts. Without an index MongoDB must load EVERY
+// matching product into memory and sort it, then throw most away. With an index
+// whose order matches the sort, it just walks the index and stops after `limit`.
+// (Mongoose builds these automatically on startup.)
+productSchema.index({ createdAt: -1, _id: -1 })            // newest first, all products
+productSchema.index({ category: 1, createdAt: -1 })        // category page, newest first
+productSchema.index({ price: 1, _id: 1 })                  // price low->high (high->low reuses it backwards)
+productSchema.index({ seller: 1, createdAt: -1 })          // seller dashboard
+
 const Product= mongoose.model("Product", productSchema);
 export default Product;

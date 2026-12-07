@@ -6,9 +6,8 @@ import store from "../reduxStore"
 import { fetchUserData } from "./authActions"
 import {
     setSellerProducts as _setSellerProducts,
-    addSellerProduct,
+    setSellerPagination,
     updateSellerProduct,
-    removeSellerProduct,
     setSellerLoading,
     setSellerError,
     setSellerSuccess,
@@ -20,14 +19,19 @@ import {
 
 const { dispatch } = store
 
-// ── Fetch my products (seller's own products only) ──
-export const fetchMyProducts = async () => {
+const SELLER_PAGE_SIZE = 10
+
+// ── Fetch ONE page of my products (seller's own products only) ──
+// fetchMyProducts(3) loads page 3. The table shows exactly that page (it REPLACES the list,
+// unlike the shop's infinite scroll which appends).
+export const fetchMyProducts = async (page = 1) => {
     dispatch(setSellerLoading(true))
     dispatch(setSellerError(null))
 
     try {
-        const { data } = await axios.get(GET_MY_PRODUCTS_URL, { withCredentials: true })
+        const { data } = await axios.get(GET_MY_PRODUCTS_URL(page, SELLER_PAGE_SIZE), { withCredentials: true })
         dispatch(_setSellerProducts(data.data.products))
+        dispatch(setSellerPagination(data.data.pagination))
     } catch (error) {
         dispatch(setSellerError(
             error.response?.data?.message || "Failed to load your products."
@@ -50,7 +54,9 @@ export const createProduct = async (formData) => {
             formData,
             { withCredentials: true }
         )
-        dispatch(addSellerProduct(data.data.product))
+        // New products sort first (newest first), so show page 1. The create itself already
+        // succeeded, so a failed refresh must not turn into a "Failed to create" message.
+        await fetchMyProducts(1).catch(() => {})
         dispatch(setSellerSuccess("Product created successfully."))
         return data.data.product
     } catch (error) {
@@ -99,7 +105,11 @@ export const deleteProduct = async (id) => {
             DELETE_PRODUCT_URL(id),
             { withCredentials: true }
         )
-        dispatch(removeSellerProduct(id))
+        // Re-fetch the current page so the next product slides up from the following page.
+        // If we just deleted the ONLY row on page N (N > 1), page N no longer exists: go back one.
+        const { products, pagination } = store.getState().seller
+        const targetPage = products.length === 1 && pagination.page > 1 ? pagination.page - 1 : pagination.page
+        await fetchMyProducts(targetPage).catch(() => {})
         dispatch(setSellerSuccess("Product deleted successfully."))
         return id
     } catch (error) {

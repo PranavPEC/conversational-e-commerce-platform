@@ -1,11 +1,15 @@
 ﻿import { Pencil, Trash2, Package } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import Pagination from '../../components/common_components/Pagination.jsx'
 // Props:
 //   products      — array of product objects from sellerSlice
+//   pagination    — { page, limit, totalItems, totalPages, ... } from sellerSlice
+//   loading       — true while any seller request is running (dims the rows, locks the pager)
+//   onPageChange  — called with the new page number when a page button is clicked
 //   onEdit        — called with product object when Edit is clicked (Seller.jsx pre-fills form)
 //   onDeleteClick — called with product object when Delete is clicked (Seller.jsx sets deleteTarget)
 
-function ProductTable({ products, onEdit, onDeleteClick }) {
+function ProductTable({ products, pagination, loading = false, onPageChange, onEdit, onDeleteClick }) {
     const { t } = useTranslation('seller')
     return (
         <div className='bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden'>
@@ -15,7 +19,7 @@ function ProductTable({ products, onEdit, onDeleteClick }) {
                 <h2 className='text-white font-semibold'>
                     {t('all_products')}
                     <span className='text-zinc-500 text-sm font-normal ml-2'>
-                        ({products.length})
+                        ({pagination.totalItems})
                     </span>
                 </h2>
             </div>
@@ -28,7 +32,8 @@ function ProductTable({ products, onEdit, onDeleteClick }) {
                 </div>
             )}
 
-            {/* Product rows */}
+            {/* Product rows (dimmed while another page is loading) */}
+            <div className={loading ? 'opacity-60 transition-opacity duration-200' : 'transition-opacity duration-200'}>
             {products.map(product => {
                 // Normalize: category may still be a plain string on pre-migration documents
                 const categories = Array.isArray(product.category)
@@ -102,6 +107,17 @@ function ProductTable({ products, onEdit, onDeleteClick }) {
                     </div>
                 )
             })}
+            </div>
+
+            {/* Numbered pager — renders nothing when everything fits on one page */}
+            <Pagination
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.totalItems}
+                limit={pagination.limit}
+                onPageChange={onPageChange}
+                disabled={loading}
+            />
 
         </div>
     )

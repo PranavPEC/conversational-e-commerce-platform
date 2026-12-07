@@ -20,7 +20,7 @@ const EMPTY_FORM = { title: '', description: '', price: '', stock: '', category:
 
 function Seller() {
     const { t } = useTranslation('seller')
-    const { products, sellerLoading, sellerError, sellerSuccess } = useSelector(state => state.seller)
+    const { products, sellerLoading, sellerError, sellerSuccess, pagination } = useSelector(state => state.seller)
 
     const [form, setForm] = useState(EMPTY_FORM)
     const [imageFile, setImageFile] = useState(null)
@@ -33,6 +33,13 @@ function Seller() {
     useEffect(() => {
         fetchMyProducts().catch(() => {})
     }, [])
+
+    // Page buttons call this. fetchMyProducts replaces the table with that page, and the
+    // current page number lives in Redux (pagination.page), so there is no local page state.
+    const handlePageChange = (page) => {
+        fetchMyProducts(page).catch(() => {})
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
 
     useEffect(() => {
         if (sellerSuccess || sellerError) {
@@ -129,6 +136,9 @@ function Seller() {
 
                 <ProductTable
                     products={products}
+                    pagination={pagination}
+                    loading={sellerLoading}
+                    onPageChange={handlePageChange}
                     onEdit={handleEdit}
                     onDeleteClick={setDeleteTarget}
                 />

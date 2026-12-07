@@ -28,5 +28,11 @@
     "uncategorized": "Uncategorized",
     "add_to_wishlist": "Add to wishlist",
     "remove_from_wishlist": "Remove from wishlist",
-    "sold_by": "Sold by {{name}}"
+    "sold_by": "Sold by {{name}}",
+    "showing_products": "Showing {{shown}} of {{total}} products",
+    "loading_more_products": "Loading more products...",
+    "end_of_results": "You've reached the end.",
+    "load_more_failed": "Couldn't load more products.",
+    "load_products_failed": "Couldn't load products.",
+    "retry": "Try again"
 }

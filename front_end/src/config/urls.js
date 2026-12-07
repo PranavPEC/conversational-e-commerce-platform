@@ -22,10 +22,17 @@ export const UPDATE_USER_URL = (id) => SERVER_URL + "/update/" + id
 export const SOCIAL_AUTH_URL = SERVER_URL + "/social-auth"
 
 // ── Products ──
-export const GET_ALL_PRODUCTS_URL = (category = null, search = null) => {
+// Third argument is optional pagination/sorting: { page, limit, sort }
+//   GET_ALL_PRODUCTS_URL("audio", null, { page: 2, limit: 12 })
+//     -> /product/all?category=audio&page=2&limit=12
+// Old two-argument calls keep working because the third argument defaults to {}.
+export const GET_ALL_PRODUCTS_URL = (category = null, search = null, { page, limit, sort } = {}) => {
     const params = new URLSearchParams()
     if (category) params.set("category", category)
     if (search) params.set("search", search)
+    if (page) params.set("page", page)
+    if (limit) params.set("limit", limit)
+    if (sort) params.set("sort", sort)
 
     const queryString = params.toString()
     if (!queryString) return SERVER_URL + "/product/all"
@@ -56,7 +63,8 @@ export const RELEASE_CHECKOUT_URL = SERVER_URL + "/payment/release"
 export const CREATE_PRODUCT_URL = SERVER_URL + "/product/create"
 export const UPDATE_PRODUCT_URL = (id) => SERVER_URL + "/product/update/" + id
 export const DELETE_PRODUCT_URL = (id) => SERVER_URL + "/product/delete/" + id
-export const GET_MY_PRODUCTS_URL = SERVER_URL + "/product/my-products"
+export const GET_MY_PRODUCTS_URL = (page = 1, limit = 10) =>
+    SERVER_URL + "/product/my-products?page=" + page + "&limit=" + limit
 export const GET_SELLER_DASHBOARD_URL = SERVER_URL + "/seller/dashboard"
 export const SUBMIT_SELLER_KYC_URL = SERVER_URL + "/seller/kyc-documents"
 

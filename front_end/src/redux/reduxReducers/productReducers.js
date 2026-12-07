@@ -14,9 +14,22 @@ import { createSlice } from "@reduxjs/toolkit"
 const initialState = {
     products: [],
     selectedProduct: null,
-    productsLoading: false,   // for product listing page
+    productsLoading: false,   // FIRST page of the listing (replaces the whole grid with a spinner)
     productLoading: false,    // for single product detail page
     error: null,
+
+    // ── Pagination / infinite scroll (ProductListing) ──
+    // `pagination` mirrors what the backend returns. `page` is the LAST page we loaded,
+    // so the next request is page + 1.
+    pagination: { page: 0, limit: 12, totalItems: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },
+    productsLoadingMore: false,   // a LATER page is loading (grid stays, skeletons appear below)
+    loadMoreError: false,         // a later page failed -> stop auto-loading, show Retry
+
+    // ── Home page rails ──
+    // Home only needs 8 products per rail, so it asks the server for exactly those
+    // (sorted on the server) instead of downloading the whole catalogue.
+    homeProducts: { featured: [], newest: [], deals: [] },
+    homeLoading: false,
 }
 
 const productSlice = createSlice({
@@ -33,6 +46,37 @@ const productSlice = createSlice({
         // Called after fetchProductById API succeeds
         setSelectedProduct: (state, action) => {
             state.selectedProduct = action.payload
+        },
+
+        // Infinite scroll: ADD the next page to the end of the list.
+        // Skips any _id we already have. With skip/limit pagination, a product added
+        // (or removed) while the shopper scrolls shifts the pages by one and the same
+        // product can show up twice. A duplicate key would also warn in React.
+        appendProducts: (state, action) => {
+            const existingIds = new Set(state.products.map(p => p._id))
+            for (const product of action.payload) {
+                if (!existingIds.has(product._id)) state.products.push(product)
+            }
+        },
+
+        setProductsPagination: (state, action) => {
+            state.pagination = action.payload
+        },
+
+        setProductsLoadingMore: (state, action) => {
+            state.productsLoadingMore = action.payload
+        },
+
+        setLoadMoreError: (state, action) => {
+            state.loadMoreError = action.payload
+        },
+
+        setHomeProducts: (state, action) => {
+            state.homeProducts = action.payload
+        },
+
+        setHomeLoading: (state, action) => {
+            state.homeLoading = action.payload
         },
 
         // Called when user leaves ProductDetail page
@@ -54,17 +98,29 @@ const productSlice = createSlice({
             state.error = action.payload
         },
         updateProductStock: (state, action) => {
-    const { productId, stock } = action.payload
-    const product = state.products.find(p => p._id === productId)
-    if (product) product.stock = stock
-    if (state.selectedProduct?._id === productId) state.selectedProduct.stock = stock
-},
+            const { productId, stock } = action.payload
+            const product = state.products.find(p => p._id === productId)
+            if (product) product.stock = stock
+            if (state.selectedProduct?._id === productId) state.selectedProduct.stock = stock
+
+            // The same product can also sit in the Home rails — keep those live too
+            for (const list of Object.values(state.homeProducts)) {
+                const homeProduct = list.find(p => p._id === productId)
+                if (homeProduct) homeProduct.stock = stock
+            }
+        },
     },
     // ← No extraReducers. That's the entire point of this architecture.
 })
 
 export const {
     setProducts,
+    appendProducts,
+    setProductsPagination,
+    setProductsLoadingMore,
+    setLoadMoreError,
+    setHomeProducts,
+    setHomeLoading,
     setSelectedProduct,
     clearSelectedProduct,
     setProductsLoading,

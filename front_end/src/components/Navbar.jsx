@@ -87,7 +87,7 @@ function Navbar() {
       setSuggestionsLoading(true)
 
       try {
-        const { data } = await axios.get(GET_ALL_PRODUCTS_URL(null, debouncedSearch))
+        const { data } = await axios.get(GET_ALL_PRODUCTS_URL(null, debouncedSearch, { limit: 5 }))   // only 5 suggestions are shown, so only ask for 5
         if (!isActive) return
 
         const suggestions = (data.data.products || []).slice(0, 5)

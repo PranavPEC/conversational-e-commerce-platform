@@ -28,5 +28,11 @@
     "uncategorized": "غير مصنف",
     "add_to_wishlist": "أضف إلى قائمة الرغبات",
     "remove_from_wishlist": "إزالة من قائمة الرغبات",
-    "sold_by": "يُباع بواسطة {{name}}"
+    "sold_by": "يُباع بواسطة {{name}}",
+    "showing_products": "عرض {{shown}} من {{total}} منتج",
+    "loading_more_products": "جارٍ تحميل المزيد من المنتجات...",
+    "end_of_results": "لقد وصلت إلى النهاية.",
+    "load_more_failed": "تعذّر تحميل المزيد من المنتجات.",
+    "load_products_failed": "تعذّر تحميل المنتجات.",
+    "retry": "حاول مرة أخرى"
 }

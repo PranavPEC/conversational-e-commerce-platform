@@ -68,5 +68,10 @@
 "rt_seller_order_return_requested": "A customer requested a return.",
 "rt_seller_approved": "Your seller account has been approved. You can start selling!",
 "rt_seller_rejected": "Your seller application was not approved.",
-"rt_new_application": "A seller submitted documents for review."
+"rt_new_application": "A seller submitted documents for review.",
+"pagination_label": "Pagination",
+"pagination_previous": "Previous page",
+"pagination_next": "Next page",
+"pagination_go_to_page": "Go to page {{page}}",
+"pagination_showing": "Showing {{from}}–{{to}} of {{total}}"
 }

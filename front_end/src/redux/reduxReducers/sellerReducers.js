@@ -4,6 +4,8 @@ import { createSlice } from "@reduxjs/toolkit"
 
 const initialState = {
     products: [],
+    // Numbered pagination for the seller's product table (current page + totals from the server)
+    pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },
     sellerLoading: false,
     sellerError: null,
     sellerSuccess: null,
@@ -21,6 +23,12 @@ const sellerSlice = createSlice({
             state.products = action.payload
         },
 
+        setSellerPagination: (state, action) => {
+            state.pagination = action.payload
+        },
+
+        // (Create / delete now re-fetch the current page instead — see sellerActions.js —
+        // because with pages, adding or removing one item shifts every later page.)
         // Called after create — new product added to top of list
         addSellerProduct: (state, action) => {
             state.products.unshift(action.payload)
@@ -75,6 +83,7 @@ const sellerSlice = createSlice({
 
 export const {
     setSellerProducts,
+    setSellerPagination,
     addSellerProduct,
     updateSellerProduct,
     removeSellerProduct,

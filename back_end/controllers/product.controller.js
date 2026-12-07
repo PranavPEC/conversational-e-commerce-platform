@@ -2,6 +2,22 @@
 import uploadOnCloudinary from "../config/cloudinary.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { emitStockUpdate } from "../socket/emitters.js";
+import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
+
+// ── Allowed sort orders for product lists ──
+// The client sends a NAME (?sort=price_asc), never a raw Mongo sort object.
+// Whitelisting stops anyone from sorting on arbitrary fields (e.g. fields we
+// never indexed, which would make the query slow).
+// Every order ends with `_id` as a tie-breaker: many products can share the same
+// price or createdAt, and without a unique last key MongoDB may return tied rows
+// in a different order on each request, so page 2 could repeat or skip items.
+const PRODUCT_SORTS = {
+    newest:     { createdAt: -1, _id: -1 },
+    oldest:     { createdAt: 1,  _id: 1 },
+    price_asc:  { price: 1,      _id: 1 },
+    price_desc: { price: -1,     _id: -1 },
+}
+const DEFAULT_SORT = "newest"
 
 // ── Parse and normalize a categories value from FormData ──
 // FormData sends arrays as JSON strings (Admin.jsx stringifies before appending).
@@ -66,11 +82,19 @@ export const createProduct = async (req, res) => {
 };
 
 
-// Get All Products  (Public)
+// Get All Products  (Public, paginated)
+// Query params (all optional):
+//   category  -> filter, e.g. ?category=audio
+//   search    -> text search on title / description / category
+//   page      -> 1-based page number            (default 1)
+//   limit     -> items per page, max 50         (default 12)
+//   sort      -> newest | oldest | price_asc | price_desc   (default newest)
 export const getAllProducts = async (req, res) => {
     try {
-        const category = req.query.category?.toLowerCase()
-        const search = req.query.search?.trim()
+        // typeof checks: ?category=a&category=b arrives as an ARRAY, and calling
+        // .toLowerCase() on an array would throw and return a 500.
+        const category = typeof req.query.category === "string" ? req.query.category.toLowerCase() : undefined
+        const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined
 
         const queryConditions = []
         if (category) {
@@ -99,8 +123,26 @@ export const getAllProducts = async (req, res) => {
             query = { $and: queryConditions }
         }
 
-        const products = await Product.find(query)
-        return sendSuccess(res, 200, "Products Fetched Successfully.", { products });
+        const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 12, maxLimit: 50 })
+
+        // Object.hasOwn (not `PRODUCT_SORTS[x]`) so ?sort=constructor or ?sort=toString
+        // can't match properties inherited from Object.prototype.
+        const sortKey = Object.hasOwn(PRODUCT_SORTS, req.query.sort) ? req.query.sort : DEFAULT_SORT
+
+        // Two independent questions, asked to MongoDB at the same time:
+        //   1) the rows for THIS page   2) how many rows match in TOTAL
+        // Promise.all runs them in parallel, so we pay for the slower one, not both.
+        // .lean() returns plain JS objects instead of full Mongoose documents —
+        // faster and lighter, and fine because we only read and send JSON.
+        const [products, totalItems] = await Promise.all([
+            Product.find(query).sort(PRODUCT_SORTS[sortKey]).skip(skip).limit(limit).lean(),
+            Product.countDocuments(query),
+        ])
+
+        return sendSuccess(res, 200, "Products Fetched Successfully.", {
+            products,
+            pagination: buildPaginationMeta({ page, limit, totalItems }),
+        });
     } catch (error) {
         console.error(error);
         return sendError(res, 500, "Internal Server Error", error.message);
@@ -123,11 +165,22 @@ export const getProductById = async (req, res) => {
 };
 
 
-// Get My Products  (Seller Only) — only returns products owned by req.userId
+// Get My Products  (Seller Only, paginated) — only returns products owned by req.userId
+// Query params: page (default 1), limit (default 10, max 50). Newest first.
 export const getMyProducts = async (req, res) => {
     try {
-        const products = await Product.find({ seller: req.userId });
-        return sendSuccess(res, 200, "My Products Fetched Successfully.", { products });
+        const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 50 })
+        const filter = { seller: req.userId }   // .find() and .countDocuments() both cast the string id for us
+
+        const [products, totalItems] = await Promise.all([
+            Product.find(filter).sort(PRODUCT_SORTS.newest).skip(skip).limit(limit).lean(),
+            Product.countDocuments(filter),
+        ])
+
+        return sendSuccess(res, 200, "My Products Fetched Successfully.", {
+            products,
+            pagination: buildPaginationMeta({ page, limit, totalItems }),
+        });
     } catch (error) {
         console.error(error);
         return sendError(res, 500, "Internal Server Error", error.message);

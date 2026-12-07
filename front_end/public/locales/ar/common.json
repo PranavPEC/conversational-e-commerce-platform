@@ -68,5 +68,10 @@
 "rt_seller_order_return_requested": "قام عميل بطلب إرجاع.",
 "rt_seller_approved": "تمت الموافقة على حساب البائع. يمكنك البدء بالبيع!",
 "rt_seller_rejected": "لم تتم الموافقة على طلب حساب البائع.",
-"rt_new_application": "قام بائع بإرسال مستندات للمراجعة."
+"rt_new_application": "قام بائع بإرسال مستندات للمراجعة.",
+"pagination_label": "التنقل بين الصفحات",
+"pagination_previous": "الصفحة السابقة",
+"pagination_next": "الصفحة التالية",
+"pagination_go_to_page": "الانتقال إلى الصفحة {{page}}",
+"pagination_showing": "عرض {{from}}–{{to}} من {{total}}"
 }

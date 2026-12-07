@@ -1,8 +1,9 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { Heart } from 'lucide-react'
-import { fetchProducts, fetchUserWishlist, addToWishlist, removeFromWishlist } from '../redux/reduxActions'
+import { fetchProducts, fetchMoreProducts, fetchUserWishlist, addToWishlist, removeFromWishlist } from '../redux/reduxActions'
+import useInfiniteScroll from '../hooks/useInfiniteScroll.js'
 import { useTranslation } from 'react-i18next'
 import { formatCurrency } from '../utils/CommonFunctions.js'
 import navigationStrings from '../constants/navigationStrings/navigationStrings.js'
@@ -26,7 +27,7 @@ function ProductListing() {
   const location = useLocation()
   const getProductDetailRoute = (id) => navigationStrings.PRODUCT_DETAIL.replace(':id', id)
 
-  const { products, productsLoading } = useSelector(state => state.products)
+  const { products, productsLoading, productsLoadingMore, loadMoreError, pagination, error } = useSelector(state => state.products)
   const { userData } = useSelector(state => state.auth)
   const { wishlist } = useSelector(state => state.wishlist)
   const [togglingWishlistId, setTogglingWishlistId] = useState(null)
@@ -43,9 +44,25 @@ function ProductListing() {
   const normalizedCategory = categoryParam ? categoryParam.toLowerCase() : null
   const normalizedSearch = searchParam ? searchParam.trim() : null
 
+  // Category or search changed (or first visit): start the list over from page 1.
+  // The error is stored in Redux, so the empty catch just avoids an "unhandled rejection".
   useEffect(() => {
-    fetchProducts(normalizedCategory, normalizedSearch)   // plain call — no dispatch()
+    fetchProducts(normalizedCategory, normalizedSearch).catch(() => {})
   }, [normalizedCategory, normalizedSearch])
+
+  // ── Infinite scroll ──
+  // The sentinel (a div below the grid) tells us when the shopper is close to the bottom.
+  // `enabled` is false while loading / after an error / when there is no next page, so the
+  // observer is only active when asking for another page makes sense.
+  const handleLoadMore = useCallback(
+    () => fetchMoreProducts(normalizedCategory, normalizedSearch),
+    [normalizedCategory, normalizedSearch]
+  )
+
+  const sentinelRef = useInfiniteScroll({
+    onLoadMore: handleLoadMore,
+    enabled: pagination.hasNextPage && !productsLoading && !productsLoadingMore && !loadMoreError,
+  })
 
   useEffect(() => {
     if (userData) fetchUserWishlist().catch(() => {})
@@ -85,6 +102,21 @@ function ProductListing() {
     )
   }
 
+  // The FIRST page failed: nothing to show, so offer a retry instead of "no products"
+  if (error && products.length === 0) {
+    return (
+      <div className='w-full min-h-screen bg-[var(--color-bg)] flex flex-col gap-4 justify-center items-center'>
+        <p className='text-zinc-400 text-sm'>{t('load_products_failed')}</p>
+        <button
+          onClick={() => fetchProducts(normalizedCategory, normalizedSearch).catch(() => {})}
+          className='px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm transition-colors duration-200 cursor-pointer'
+        >
+          {t('retry')}
+        </button>
+      </div>
+    )
+  }
+
   if (products.length === 0) {
     return (
       <div className='w-full min-h-screen bg-[var(--color-bg)] flex justify-center items-center'>
@@ -102,9 +134,12 @@ function ProductListing() {
   return (
     <div className='w-full min-h-screen bg-[var(--color-bg)] px-6 py-10'>
 
-      <h1 className='text-white text-2xl font-semibold tracking-tight mb-8'>
+      <h1 className='text-white text-2xl font-semibold tracking-tight mb-2'>
         {heading}
       </h1>
+      <p className='text-zinc-500 text-sm mb-8' aria-live='polite'>
+        {t('showing_products', { shown: products.length, total: pagination.totalItems })}
+      </p>
 
       <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6'>
         {products.map((product) => (
@@ -153,7 +188,43 @@ function ProductListing() {
             </div>
           </div>
         ))}
+
+        {/* Skeleton cards while the next page loads — the grid keeps its place, so nothing jumps */}
+        {productsLoadingMore && Array.from({ length: 4 }).map((_, i) => (
+          <div key={`skeleton-${i}`} className='bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden animate-pulse' aria-hidden='true'>
+            <div className='w-full h-48 bg-zinc-800' />
+            <div className='p-4 flex flex-col gap-3'>
+              <div className='h-3 w-3/4 bg-zinc-800 rounded' />
+              <div className='h-3 w-full bg-zinc-800 rounded' />
+              <div className='h-3 w-1/3 bg-zinc-800 rounded mt-3' />
+            </div>
+          </div>
+        ))}
       </div>
+
+      {/* Sentinel: while it is near the screen, the next page is requested. */}
+      {pagination.hasNextPage && (
+        <div ref={sentinelRef} className='flex flex-col items-center gap-3 py-10 min-h-[80px]'>
+          {productsLoadingMore && (
+            <p className='text-zinc-500 text-sm' role='status'>{t('loading_more_products')}</p>
+          )}
+          {loadMoreError && (
+            <>
+              <p className='text-zinc-400 text-sm'>{t('load_more_failed')}</p>
+              <button
+                onClick={handleLoadMore}
+                className='px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm transition-colors duration-200 cursor-pointer'
+              >
+                {t('retry')}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {!pagination.hasNextPage && products.length > 0 && (
+        <p className='text-center text-zinc-600 text-sm py-10'>{t('end_of_results')}</p>
+      )}
 
     </div>
   )

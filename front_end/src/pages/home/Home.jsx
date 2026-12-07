@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux'
 import { useTranslation } from 'react-i18next'
 
 // ── New architecture: plain async function, call directly ──
-import { fetchProducts, fetchUserWishlist, addToWishlist, removeFromWishlist } from '../../redux/reduxActions'
+import { fetchHomeProducts, fetchUserWishlist, addToWishlist, removeFromWishlist } from '../../redux/reduxActions'
 
 // ── Child Components ──
 import HeroSection from './HeroSection.jsx'
@@ -30,10 +30,10 @@ function Home() {
         () => new Set(wishlist.map(item => item.product?._id).filter(Boolean)),
         [wishlist]
     )
-    const { products, productsLoading } = useSelector(state => state.products)
+    const { homeProducts, homeLoading } = useSelector(state => state.products)
 
     useEffect(() => {
-        fetchProducts()
+        fetchHomeProducts().catch(() => { })   // error is stored in Redux
     }, [])
 
     useEffect(() => {
@@ -90,35 +90,13 @@ function Home() {
     // Memoized rail datasets
     // ───────────────────────────────────────────────
 
-    const featuredProducts = useMemo(() => {
-        return products.slice(0, 8)
-    }, [products])
-
-    const newestProducts = useMemo(() => {
-        return [...products]
-            .sort((a, b) => {
-                const aTime = a?.createdAt
-                    ? new Date(a.createdAt).getTime()
-                    : 0
-
-                const bTime = b?.createdAt
-                    ? new Date(b.createdAt).getTime()
-                    : 0
-
-                return bTime - aTime
-            })
-            .slice(0, 8)
-    }, [products])
-
+    // The server now sorts and trims these (8 each) — see fetchHomeProducts.
+    // Before pagination this file downloaded EVERY product and sorted in the browser.
+    const featuredProducts = homeProducts.featured
+    const newestProducts = homeProducts.newest
     const newArrivals = newestProducts
-
     const heroShowcaseProducts = newestProducts
-
-    const topDeals = useMemo(() => {
-        return [...products]
-            .sort((a, b) => (a?.price ?? 0) - (b?.price ?? 0))
-            .slice(0, 8)
-    }, [products])
+    const topDeals = homeProducts.deals
 
     // ───────────────────────────────────────────────
     // Scroll reveal hooks
@@ -157,7 +135,7 @@ function Home() {
                     title={t('featured_products')}
                     subtitle={t('handpicked_for_you')}
                     products={featuredProducts}
-                    loading={productsLoading}
+                    loading={homeLoading}
                     onProductClick={handleProductClick}
                     onSeeAll={handleSeeAll}
                     wishlistedIds={wishlistedIds}
@@ -179,7 +157,7 @@ function Home() {
                     title={t('new_arrivals')}
                     subtitle={t('freshly_added')}
                     products={newArrivals}
-                    loading={productsLoading}
+                    loading={homeLoading}
                     onProductClick={handleProductClick}
                     onSeeAll={handleSeeAll}
                     wishlistedIds={wishlistedIds}
@@ -199,7 +177,7 @@ function Home() {
                     title={t('top_deals')}
                     subtitle={t('best_prices_right_now')}
                     products={topDeals}
-                    loading={productsLoading}
+                    loading={homeLoading}
                     onProductClick={handleProductClick}
                     onSeeAll={handleSeeAll}
                     wishlistedIds={wishlistedIds}

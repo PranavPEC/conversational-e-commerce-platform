@@ -48,10 +48,12 @@ export const REMOVE_CART_ITEM_URL = (id) => SERVER_URL + "/cart/remove/" + id
 export const CLEAR_CART_URL = SERVER_URL + "/cart/clear"
 
 // ── Orders ──
-export const GET_MY_ORDERS_URL = SERVER_URL + "/order/myorders"
+export const GET_MY_ORDERS_URL = (page = 1, limit = 10) =>
+    SERVER_URL + "/order/myorders?page=" + page + "&limit=" + limit
 export const CANCEL_ORDER_URL = (id) => SERVER_URL + "/order/cancel/" + id
 export const REQUEST_RETURN_URL = (id) => SERVER_URL + "/order/return/" + id
-export const GET_SELLER_ORDERS_URL = SERVER_URL + "/order/seller/my-orders"
+export const GET_SELLER_ORDERS_URL = (page = 1, limit = 10) =>
+    SERVER_URL + "/order/seller/my-orders?page=" + page + "&limit=" + limit
 export const UPDATE_ORDER_STATUS_URL = (id) => SERVER_URL + "/order/status/" + id
 
 // ── Payment ──

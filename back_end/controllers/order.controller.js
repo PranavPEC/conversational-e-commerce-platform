@@ -2,6 +2,10 @@ import Order from "../models/order.model.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { emitOrderStatusChanged } from "../socket/emitters.js";
 import { releaseOrderStock } from "../utils/inventory.js";
+import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
+
+// Same tie-breaking rule as products: end the sort with _id so pages never repeat or skip rows.
+const ORDER_SORT = { createdAt: -1, _id: -1 };   // newest first
 
 const RETURN_WINDOW_DAYS = 7;
 
@@ -31,11 +35,22 @@ const STOCK_RELEASING_STATUSES = ["cancelled", "rejected", "refunded"];
 // not an order yet)
 export const getUserOrders = async (req, res) => {
     try {
-        const orders = await Order.find({ user: req.userId, paymentStatus: "paid" })
-            .populate("products.product", "title image price")
-            .sort({ createdAt: -1 }); // newest first
+        const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 50 });
+        const filter = { user: req.userId, paymentStatus: "paid" };
 
-        return sendSuccess(res, 200, "Orders Fetched Successfully.", { orders });
+        const [orders, totalItems] = await Promise.all([
+            Order.find(filter)
+                .populate("products.product", "title image price")
+                .sort(ORDER_SORT)
+                .skip(skip)
+                .limit(limit),
+            Order.countDocuments(filter),
+        ]);
+
+        return sendSuccess(res, 200, "Orders Fetched Successfully.", {
+            orders,
+            pagination: buildPaginationMeta({ page, limit, totalItems }),
+        });
 
     } catch (error) {
         console.error(error);
@@ -217,12 +232,23 @@ export const requestReturn = async (req, res) => {
 // Get Orders For Logged In Seller — only PAID orders whose seller is req.userId
 export const getMySellerOrders = async (req, res) => {
     try {
-        const orders = await Order.find({ seller: req.userId, paymentStatus: "paid" })
-            .populate("user", "name")
-            .populate("products.product", "title image price")
-            .sort({ createdAt: -1 });
+        const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 50 });
+        const filter = { seller: req.userId, paymentStatus: "paid" };
 
-        return sendSuccess(res, 200, "Seller Orders Fetched Successfully.", { orders });
+        const [orders, totalItems] = await Promise.all([
+            Order.find(filter)
+                .populate("user", "name")
+                .populate("products.product", "title image price")
+                .sort(ORDER_SORT)
+                .skip(skip)
+                .limit(limit),
+            Order.countDocuments(filter),
+        ]);
+
+        return sendSuccess(res, 200, "Seller Orders Fetched Successfully.", {
+            orders,
+            pagination: buildPaginationMeta({ page, limit, totalItems }),
+        });
 
     } catch (error) {
         console.error(error);

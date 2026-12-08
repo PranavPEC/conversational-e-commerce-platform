@@ -11,11 +11,13 @@ const initialState = {
 
     // Order history
     orders: [],
+    ordersPagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },   // page info for the buyer's order history
     ordersLoading: false,
     ordersError: null,
 
     // Seller order management
     sellerOrders: [],
+    sellerOrdersPagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },
     sellerOrdersLoading: false,
     sellerOrdersError: null,
 }
@@ -52,6 +54,10 @@ const orderSlice = createSlice({
             state.orders = action.payload
         },
 
+        setOrdersPagination: (state, action) => {
+            state.ordersPagination = action.payload
+        },
+
         setOrdersLoading: (state, action) => {
             state.ordersLoading = action.payload
         },
@@ -69,6 +75,10 @@ const orderSlice = createSlice({
 
         setSellerOrders: (state, action) => {
             state.sellerOrders = action.payload
+        },
+
+        setSellerOrdersPagination: (state, action) => {
+            state.sellerOrdersPagination = action.payload
         },
 
         setSellerOrdersLoading: (state, action) => {
@@ -107,10 +117,12 @@ export const {
     setOrderLoading,
     setOrderError,
     setOrders,
+    setOrdersPagination,
     setOrdersLoading,
     setOrdersError,
     updateOrderInList,
     setSellerOrders,
+    setSellerOrdersPagination,
     setSellerOrdersLoading,
     setSellerOrdersError,
     updateSellerOrderInList,

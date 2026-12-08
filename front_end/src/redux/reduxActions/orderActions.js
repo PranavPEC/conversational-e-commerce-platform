@@ -10,10 +10,12 @@ import {
     setOrderLoading,
     setOrderError,
     setOrders,
+    setOrdersPagination,
     setOrdersLoading,
     setOrdersError,
     updateOrderInList,
     setSellerOrders,
+    setSellerOrdersPagination,
     setSellerOrdersLoading,
     setSellerOrdersError,
     updateSellerOrderInList,
@@ -88,17 +90,21 @@ export const releaseCheckout = async (razorpayOrderId) => {
     }
 }
 
-// ── Fetch all orders for logged-in user ──
-export const fetchUserOrders = async () => {
+const ORDERS_PAGE_SIZE = 10
+
+// ── Fetch ONE page of orders for the logged-in user ──
+// fetchUserOrders(2) loads page 2 and replaces the list with it.
+export const fetchUserOrders = async (page = 1) => {
     dispatch(setOrdersLoading(true))
     dispatch(setOrdersError(null))
 
     try {
         const { data } = await axios.get(
-            GET_MY_ORDERS_URL,
+            GET_MY_ORDERS_URL(page, ORDERS_PAGE_SIZE),
             { withCredentials: true }
         )
         dispatch(setOrders(data.data.orders))
+        dispatch(setOrdersPagination(data.data.pagination))
         return data.data.orders
     } catch (error) {
         dispatch(setOrdersError(
@@ -155,17 +161,22 @@ export const requestReturn = async (orderId, reason) => {
 // ── Reset order state (called when checkout modal closes) ──
 export { resetOrder }
 
-// ── Fetch all orders for the logged-in seller ──
-export const fetchSellerOrders = async ({ silent = false } = {}) => {
+// ── Fetch ONE page of orders for the logged-in seller ──
+// fetchSellerOrders({ page: 2 }) loads page 2. With no page it RELOADS THE CURRENT PAGE, which is
+// what the Socket.io "new order" refresh (silent: true) wants: the seller keeps their place
+// instead of being thrown back to page 1.
+export const fetchSellerOrders = async ({ silent = false, page } = {}) => {
+    const targetPage = page ?? store.getState().order.sellerOrdersPagination.page
     if (!silent) dispatch(setSellerOrdersLoading(true))
     dispatch(setSellerOrdersError(null))
 
     try {
         const { data } = await axios.get(
-            GET_SELLER_ORDERS_URL,
+            GET_SELLER_ORDERS_URL(targetPage, ORDERS_PAGE_SIZE),
             { withCredentials: true }
         )
         dispatch(setSellerOrders(data.data.orders))
+        dispatch(setSellerOrdersPagination(data.data.pagination))
         return data.data.orders
     } catch (error) {
         // A failed background refresh shouldn't put an error banner on screen

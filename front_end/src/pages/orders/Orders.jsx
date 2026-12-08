@@ -10,19 +10,26 @@ import OrdersEmpty from './OrdersEmpty.jsx'
 import OrdersError from './OrdersError.jsx'
 import OrdersHeader from './OrdersHeader.jsx'
 import OrderCard from './OrderCard.jsx'
+import Pagination from '../../components/common_components/Pagination.jsx'
 import navigationStrings from '../../constants/navigationStrings/navigationStrings.js'
 
 function Orders() {
     const { t } = useTranslation('orders')
     const navigate = useNavigate()
     const getProductDetailRoute = (id) => navigationStrings.PRODUCT_DETAIL.replace(':id', id)
-    const { orders, ordersLoading, ordersError } = useSelector(state => state.order)
+    const { orders, ordersLoading, ordersError, ordersPagination } = useSelector(state => state.order)
 
     useEffect(() => {
         fetchUserOrders().catch(() => {
             // Intentionally ignored here — ordersError is already surfaced in OrdersError.
         })
     }, [])
+
+    // Page buttons: load that page (it replaces the list) and jump back to the top
+    const handlePageChange = (page) => {
+        fetchUserOrders(page).catch(() => {})
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
 
     const handleCancelOrder = async (id) => {
         try {
@@ -35,15 +42,17 @@ function Orders() {
     // ── Decide which content to show — sidebar + wrapper stay constant ──
     // regardless of state, so AccountSidebar never flickers in/out.
     const renderContent = () => {
-        if (ordersLoading) return <OrdersLoading />
+        // Skeleton only on the FIRST load. When changing page we keep the list (dimmed) so the
+        // pager does not vanish and reappear on every click.
+        if (ordersLoading && orders.length === 0) return <OrdersLoading />
         if (!ordersLoading && orders.length === 0) return <OrdersEmpty onBrowse={() => navigate(navigationStrings.PRODUCTS)} />
-        if (ordersError) return <OrdersError error={ordersError} onRetry={() => fetchUserOrders()} />
+        if (ordersError) return <OrdersError error={ordersError} onRetry={() => fetchUserOrders(ordersPagination.page)} />
 
         return (
             <>
-                <OrdersHeader count={orders.length} />
+                <OrdersHeader count={ordersPagination.totalItems} />
 
-                <div className='flex flex-col gap-4'>
+                <div className={`flex flex-col gap-4 transition-opacity duration-200 ${ordersLoading ? 'opacity-60' : ''}`}>
                     {orders.map(order => (
                         <OrderCard
                             key={order._id}
@@ -54,6 +63,20 @@ function Orders() {
                         />
                     ))}
                 </div>
+
+                {/* Numbered pager — renders nothing when everything fits on one page */}
+                {ordersPagination.totalPages > 1 && (
+                    <div className='mt-6 bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden'>
+                        <Pagination
+                            page={ordersPagination.page}
+                            totalPages={ordersPagination.totalPages}
+                            totalItems={ordersPagination.totalItems}
+                            limit={ordersPagination.limit}
+                            onPageChange={handlePageChange}
+                            disabled={ordersLoading}
+                        />
+                    </div>
+                )}
 
                 <div className='mt-8 flex justify-center'>
                     <button

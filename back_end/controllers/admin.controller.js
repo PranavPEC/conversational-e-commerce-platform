@@ -3,6 +3,7 @@ import Product from "../models/user.product.js";
 import Order from "../models/order.model.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { emitSellerStatusChanged } from "../socket/emitters.js";
+import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
 
 const SELLER_STATUS_TRANSITIONS = {
     pending: ["approved", "rejected"],
@@ -153,12 +154,21 @@ export const getDashboardStats = async (req, res) => {
 
 export const getSellerApplications = async (req, res) => {
     try {
-        const sellers = await User.find(
-            { role: "seller" },
-            "name email sellerStatus createdAt sellerDocuments"
-        ).sort({ createdAt: -1 });
+        const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 50 });
+        const filter = { role: "seller" };
 
-        return sendSuccess(res, 200, "Seller Applications Fetched Successfully.", { sellers });
+        const [sellers, totalItems] = await Promise.all([
+            User.find(filter, "name email sellerStatus createdAt sellerDocuments")
+                .sort({ createdAt: -1, _id: -1 })   // _id tie-breaker keeps pages stable
+                .skip(skip)
+                .limit(limit),
+            User.countDocuments(filter),
+        ]);
+
+        return sendSuccess(res, 200, "Seller Applications Fetched Successfully.", {
+            sellers,
+            pagination: buildPaginationMeta({ page, limit, totalItems }),
+        });
 
     } catch (error) {
         console.error(error);

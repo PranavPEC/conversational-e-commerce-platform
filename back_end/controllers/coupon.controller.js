@@ -1,6 +1,7 @@
 import Coupon from "../models/coupon.model.js";
 import User from "../models/user.model.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
+import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
 
 export const createCoupon = async (req, res) => {
     try {
@@ -44,8 +45,18 @@ export const createCoupon = async (req, res) => {
 
 export const getMyCoupons = async (req, res) => {
     try {
-        const coupons = await Coupon.find({ createdBy: req.userId }).sort({ createdAt: -1 });
-        return sendSuccess(res, 200, "Coupons Fetched Successfully.", { coupons });
+        const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 50 });
+        const filter = { createdBy: req.userId };
+
+        const [coupons, totalItems] = await Promise.all([
+            Coupon.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit),
+            Coupon.countDocuments(filter),
+        ]);
+
+        return sendSuccess(res, 200, "Coupons Fetched Successfully.", {
+            coupons,
+            pagination: buildPaginationMeta({ page, limit, totalItems }),
+        });
     } catch (error) {
         console.error(error);
         return sendError(res, 500, "Internal Server Error", error.message);

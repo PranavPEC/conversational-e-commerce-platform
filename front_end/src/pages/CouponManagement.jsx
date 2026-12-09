@@ -8,6 +8,7 @@ import {
     fetchMyCoupons,
     toggleCouponStatus,
 } from '../redux/reduxActions/couponActions.js'
+import Pagination from '../components/common_components/Pagination.jsx'
 
 const EMPTY_FORM = {
     code: '',
@@ -20,14 +21,18 @@ const EMPTY_FORM = {
 
 function CouponManagement({ adminView = false }) {
     const { t, i18n } = useTranslation('coupon')
-    const { coupons, couponLoading, couponError, couponSuccess } = useSelector(state => state.coupons)
+    const { coupons, couponLoading, couponError, couponSuccess, pagination } = useSelector(state => state.coupons)
     const [form, setForm] = useState(EMPTY_FORM)
 
     useEffect(() => {
-        fetchMyCoupons().catch(() => {
+        fetchMyCoupons(1).catch(() => {
             // The request error is rendered from coupon management state below.
         })
     }, [])
+
+    const handlePageChange = (page) => {
+        fetchMyCoupons(page).catch(() => {})
+    }
 
     const handleSubmit = async (event) => {
         event.preventDefault()
@@ -114,7 +119,7 @@ function CouponManagement({ adminView = false }) {
                 <div className='px-5 py-4 border-b border-zinc-800'>
                     <h2 className='text-white font-semibold'>
                         {t(adminView ? 'table_title_admin' : 'table_title')}
-                        <span className='text-zinc-500 text-sm font-normal ml-2'>({coupons.length})</span>
+                        <span className='text-zinc-500 text-sm font-normal ml-2'>({pagination.totalItems})</span>
                     </h2>
                 </div>
 
@@ -186,6 +191,16 @@ function CouponManagement({ adminView = false }) {
                         </table>
                     </div>
                 )}
+
+                {/* Numbered pager — renders nothing when everything fits on one page */}
+                <Pagination
+                    page={pagination.page}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalItems}
+                    limit={pagination.limit}
+                    onPageChange={handlePageChange}
+                    disabled={couponLoading}
+                />
             </section>
         </div>
     )

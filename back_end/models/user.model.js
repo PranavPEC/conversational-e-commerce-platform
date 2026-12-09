@@ -90,5 +90,8 @@ const userSchema = new mongoose.Schema({
 }, {
   timestamps: true
 })
+// Backs the admin's paginated seller-applications list (filter by role, newest first)
+userSchema.index({ role: 1, createdAt: -1 });
+
 let User = mongoose.model("User", userSchema);
 export default User;

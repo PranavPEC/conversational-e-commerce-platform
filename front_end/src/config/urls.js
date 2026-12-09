@@ -72,7 +72,8 @@ export const SUBMIT_SELLER_KYC_URL = SERVER_URL + "/seller/kyc-documents"
 
 // ── Admin ──
 export const GET_ADMIN_DASHBOARD_URL = SERVER_URL + "/admin/dashboard"
-export const GET_SELLER_APPLICATIONS_URL = SERVER_URL + "/admin/sellers"
+export const GET_SELLER_APPLICATIONS_URL = (page = 1, limit = 10) =>
+    SERVER_URL + "/admin/sellers?page=" + page + "&limit=" + limit
 export const UPDATE_SELLER_STATUS_URL = (id) => SERVER_URL + "/admin/sellers/" + id + "/status"
 
 
@@ -92,6 +93,7 @@ export const APPLY_COUPON_URL = SERVER_URL + "/cart/apply-coupon"
 export const REMOVE_COUPON_URL = SERVER_URL + "/cart/remove-coupon"
 
 export const CREATE_COUPON_URL = SERVER_URL + "/coupon"
-export const GET_MY_COUPONS_URL = SERVER_URL + "/coupon/my-coupons"
+export const GET_MY_COUPONS_URL = (page = 1, limit = 10) =>
+    SERVER_URL + "/coupon/my-coupons?page=" + page + "&limit=" + limit
 export const UPDATE_COUPON_STATUS_URL = (id) => SERVER_URL + "/coupon/" + id + "/status"
 export const DELETE_COUPON_URL = (id) => SERVER_URL + "/coupon/" + id

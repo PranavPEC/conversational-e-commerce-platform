@@ -7,6 +7,7 @@ const initialState = {
     dashboardLoading: false,
     dashboardError: null,
     sellerApplications: [],
+    sellerApplicationsPagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },
     sellerApplicationsLoading: false,
     sellerApplicationsError: null,
 }
@@ -32,6 +33,10 @@ const adminSlice = createSlice({
             state.sellerApplications = action.payload
         },
 
+        setSellerApplicationsPagination: (state, action) => {
+            state.sellerApplicationsPagination = action.payload
+        },
+
         setSellerApplicationsLoading: (state, action) => {
             state.sellerApplicationsLoading = action.payload
         },
@@ -53,6 +58,7 @@ export const {
     setDashboardLoading,
     setDashboardError,
     setSellerApplications,
+    setSellerApplicationsPagination,
     setSellerApplicationsLoading,
     setSellerApplicationsError,
     updateSellerApplicationInList,

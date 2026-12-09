@@ -8,6 +8,7 @@ import {
     setDashboardLoading,
     setDashboardError,
     setSellerApplications,
+    setSellerApplicationsPagination,
     setSellerApplicationsLoading,
     setSellerApplicationsError,
     updateSellerApplicationInList,
@@ -37,17 +38,23 @@ export const fetchDashboardStats = async () => {
     }
 }
 
-// ── Fetch seller applications for admins ──
-export const fetchSellerApplications = async ({ silent = false } = {}) => {
+const APPLICATIONS_PAGE_SIZE = 10
+
+// ── Fetch ONE page of seller applications for admins ──
+// fetchSellerApplications({ page: 2 }) loads page 2. With no page it RELOADS THE CURRENT PAGE, which is
+// what the Socket.io live refresh (silent: true) wants: the admin keeps their place.
+export const fetchSellerApplications = async ({ silent = false, page } = {}) => {
+    const targetPage = page ?? store.getState().admin.sellerApplicationsPagination.page
     if (!silent) dispatch(setSellerApplicationsLoading(true))
     dispatch(setSellerApplicationsError(null))
 
     try {
         const { data } = await axios.get(
-            GET_SELLER_APPLICATIONS_URL,
+            GET_SELLER_APPLICATIONS_URL(targetPage, APPLICATIONS_PAGE_SIZE),
             { withCredentials: true }
         )
         dispatch(setSellerApplications(data.data.sellers))
+        dispatch(setSellerApplicationsPagination(data.data.pagination))
         return data.data.sellers
     } catch (error) {
         // A failed background refresh shouldn't put an error banner on screen

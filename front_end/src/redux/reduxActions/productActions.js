@@ -15,6 +15,8 @@ import {
     appendProducts,
     setProductsPagination,
     setProductsLoadingMore,
+    setListKey,
+    setListScrollY,
     setLoadMoreError,
     setHomeProducts,
     setHomeLoading,
@@ -37,6 +39,13 @@ const PRODUCTS_PAGE_SIZE = 12
 // Fashion list.
 let latestListRequest = 0
 
+// Called by ProductListing when the shopper leaves the page, so Back can scroll to the same spot.
+export const saveListScroll = (y) => dispatch(setListScrollY(y))
+
+// A short text id for "which list is this?" — category + search. ProductListing compares it
+// with the one stored in Redux to know whether the cached list can be reused on Back.
+export const productListKey = (category, search) => `${category || ""}|${search || ""}`
+
 // ── Fetch products (FIRST page — starts the list over) ──
 // Used by: ProductListing.jsx -> fetchProducts(category, search)
 // Replaces whatever is in the list with page 1, then fetchMoreProducts() appends the rest.
@@ -56,6 +65,7 @@ export const fetchProducts = async (category = null, search = null) => {
 
         dispatch(setProducts(data.data.products))
         dispatch(setProductsPagination(data.data.pagination))
+        dispatch(setListKey(productListKey(category, search)))   // remember what this list is
         return data.data.products
     } catch (error) {
         if (requestId !== latestListRequest) return

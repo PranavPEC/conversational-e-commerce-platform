@@ -43,5 +43,8 @@ const couponSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 
+// Backs the paginated "my coupons" list (filter by creator, newest first)
+couponSchema.index({ createdBy: 1, createdAt: -1 });
+
 const Coupon = mongoose.model("Coupon", couponSchema);
 export default Coupon;

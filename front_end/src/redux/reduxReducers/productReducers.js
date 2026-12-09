@@ -22,6 +22,11 @@ const initialState = {
     // `pagination` mirrors what the backend returns. `page` is the LAST page we loaded,
     // so the next request is page + 1.
     pagination: { page: 0, limit: 12, totalItems: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },
+    // ── Remembering the list for the Back button ──
+    // listKey = which category/search the stored list belongs to ("audio|" or "|phone").
+    // listScrollY = how far down the page the shopper had scrolled when they left.
+    listKey: null,
+    listScrollY: 0,
     productsLoadingMore: false,   // a LATER page is loading (grid stays, skeletons appear below)
     loadMoreError: false,         // a later page failed -> stop auto-loading, show Retry
 
@@ -61,6 +66,14 @@ const productSlice = createSlice({
 
         setProductsPagination: (state, action) => {
             state.pagination = action.payload
+        },
+
+        setListKey: (state, action) => {
+            state.listKey = action.payload
+        },
+
+        setListScrollY: (state, action) => {
+            state.listScrollY = action.payload
         },
 
         setProductsLoadingMore: (state, action) => {
@@ -118,6 +131,8 @@ export const {
     appendProducts,
     setProductsPagination,
     setProductsLoadingMore,
+    setListKey,
+    setListScrollY,
     setLoadMoreError,
     setHomeProducts,
     setHomeLoading,

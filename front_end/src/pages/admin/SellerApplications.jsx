@@ -5,6 +5,7 @@ import { Mail, User, CalendarDays, ChevronDown, FileText } from 'lucide-react'
 import { fetchSellerApplications, updateSellerApplicationStatus } from '../../redux/reduxActions'
 import { formatDate } from '../../utils/CommonFunctions.js'
 import AdminHeader from './AdminHeader.jsx'
+import Pagination from '../../components/common_components/Pagination.jsx'
 
 function DocumentRow({ label, value }) {
     return (
@@ -37,11 +38,16 @@ function DocumentLink({ label, href, viewLabel }) {
 
 function SellerApplications() {
     const { t } = useTranslation('admin')
-    const { sellerApplications, sellerApplicationsLoading, sellerApplicationsError } = useSelector(state => state.admin)
+    const { sellerApplications, sellerApplicationsLoading, sellerApplicationsError, sellerApplicationsPagination } = useSelector(state => state.admin)
     const [expandedSellerId, setExpandedSellerId] = useState(null)
 
+    const handlePageChange = (page) => {
+        fetchSellerApplications({ page }).catch(() => {})
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+
     useEffect(() => {
-        fetchSellerApplications().catch(() => {
+        fetchSellerApplications({ page: 1 }).catch(() => {   // opening the screen always starts at page 1
             // Intentionally ignored here — sellerApplicationsError is already surfaced below.
         })
     }, [])
@@ -112,7 +118,7 @@ function SellerApplications() {
     }
 
     const renderContent = () => {
-        if (sellerApplicationsLoading) {
+        if (sellerApplicationsLoading && sellerApplications.length === 0) {   // skeleton only on the first load
             return (
                 <div className='flex flex-col gap-4'>
                     {[1, 2, 3].map(i => (
@@ -127,7 +133,7 @@ function SellerApplications() {
                 <div className='flex flex-col items-center justify-center gap-3 py-16'>
                     <p className='text-red-400 text-sm'>{sellerApplicationsError}</p>
                     <button
-                        onClick={() => fetchSellerApplications()}
+                        onClick={() => fetchSellerApplications({ page: sellerApplicationsPagination.page })}
                         className='px-5 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl text-sm transition-colors duration-200 cursor-pointer'
                     >
                         {t('retry')}
@@ -145,7 +151,8 @@ function SellerApplications() {
         }
 
         return (
-            <div className='flex flex-col gap-4'>
+            <>
+            <div className={`flex flex-col gap-4 transition-opacity duration-200 ${sellerApplicationsLoading ? 'opacity-60' : ''}`}>
                 {sellerApplications.map(seller => {
                     const isExpanded = expandedSellerId === seller._id
                     const documents = seller.sellerDocuments
@@ -208,6 +215,21 @@ function SellerApplications() {
                     )
                 })}
             </div>
+
+            {/* Numbered pager — renders nothing when everything fits on one page */}
+            {sellerApplicationsPagination.totalPages > 1 && (
+                <div className='bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden'>
+                    <Pagination
+                        page={sellerApplicationsPagination.page}
+                        totalPages={sellerApplicationsPagination.totalPages}
+                        totalItems={sellerApplicationsPagination.totalItems}
+                        limit={sellerApplicationsPagination.limit}
+                        onPageChange={handlePageChange}
+                        disabled={sellerApplicationsLoading}
+                    />
+                </div>
+            )}
+            </>
         )
     }
 

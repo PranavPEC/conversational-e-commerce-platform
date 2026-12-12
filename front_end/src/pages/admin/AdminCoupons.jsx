@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import CouponManagement from '../CouponManagement.jsx'
+import CouponManagement from '../coupon/CouponManagement.jsx'
 import AdminHeader from './AdminHeader.jsx'
 
 function AdminCoupons() {

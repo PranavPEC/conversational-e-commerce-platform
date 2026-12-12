@@ -1,4 +1,5 @@
 import User from "../models/user.model.js";
+import { sendError } from "../utils/apiResponse.js";
 
 export const checkAdmin = async (req, res, next) => {
     try {
@@ -7,24 +8,19 @@ export const checkAdmin = async (req, res, next) => {
         const user = await User.findById(req.userId);
 
         if (!user) {
-            return res.status(404).json({
-                message: "User Not Found."
-            });
+            return sendError(res, 404, "User Not Found.");
         }
 
         if (user.role !== "admin") {
-            return res.status(403).json({
-                message: "Access Denied. Admins Only."
-            });
+            return sendError(res, 403, "Access Denied. Admins Only.");
         }
 
         // User is admin — let the request continue
         next();
 
     } catch (error) {
-        return res.status(500).json({
-            message: "Internal Server Error",
-            error
-        });
+        console.error(error);
+        // error.message (a string) like every controller does — the old code sent the whole Error object
+        return sendError(res, 500, "Internal Server Error", error.message);
     }
 };

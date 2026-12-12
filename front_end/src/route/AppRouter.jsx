@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 
-import Navbar from '../components/Navbar.jsx'
+import Navbar from '../components/navbar/Navbar.jsx'
 import Footer from '../components/common_components/Footer.jsx'
 import RouteFallback from '../components/common_components/RouteFallback.jsx'
 import RouteErrorBoundary from '../components/common_components/RouteErrorBoundary.jsx'

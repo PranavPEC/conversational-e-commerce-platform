@@ -27,6 +27,7 @@
     "nodemailer": "^9.0.3",
     "nodemon": "^3.1.14",
     "openai": "^6.34.0",
+    "pdfkit": "^0.21.0",
     "razorpay": "^2.9.6",
     "socket.io": "^4.8.3"
   }

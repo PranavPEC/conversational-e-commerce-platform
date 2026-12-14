@@ -41,5 +41,7 @@
   "mark_refunded": "تحديد كمردود",
   "total": "الإجمالي",
   "address_not_available": "العنوان غير متوفر",
-  "continue_shopping": "متابعة التسوق"
+  "continue_shopping": "متابعة التسوق",
+  "download_invoice": "تحميل الفاتورة",
+  "downloading_invoice": "جارٍ التحميل..."
 }

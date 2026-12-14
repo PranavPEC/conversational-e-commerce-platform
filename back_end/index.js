@@ -28,7 +28,10 @@ app.use(helmet());
 app.use(cookieParser());
 app.use(cors({
     origin:process.env.CLIENT_URL,
-    credentials:true
+    credentials:true,
+    // Browsers hide most response headers from cross-origin pages. The invoice download
+    // needs Content-Disposition so the saved file gets the invoice number as its name.
+    exposedHeaders:["Content-Disposition"]
 }
 ));
 app.use(express.json());

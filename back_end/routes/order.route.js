@@ -6,7 +6,8 @@ import {
     updateOrderStatus,
     cancelOrder,
     requestReturn,
-    getMySellerOrders
+    getMySellerOrders,
+    downloadInvoice
 } from "../controllers/order.controller.js";
 
 import { checkAuth } from "../middleware/checkAuth.user.js";
@@ -21,6 +22,7 @@ const orderRouter = express.Router();
 orderRouter.get("/myorders", checkAuth, getUserOrders);
 orderRouter.get("/seller/my-orders", checkAuth, checkSeller, getMySellerOrders);
 orderRouter.get("/:id", checkAuth, validateObjectId(), getOrderById);
+orderRouter.get("/:id/invoice", checkAuth, validateObjectId(), downloadInvoice);
 orderRouter.put("/cancel/:id", checkAuth, validateObjectId(), cancelOrder);
 orderRouter.put("/return/:id", checkAuth, validateObjectId(), requestReturn);
 

@@ -1,7 +1,7 @@
 // src/redux/reduxActions/orderActions.js
 
 import axios from "axios"
-import { CREATE_RAZORPAY_ORDER_URL,VERIFY_PAYMENT_URL,RELEASE_CHECKOUT_URL,GET_MY_ORDERS_URL,CANCEL_ORDER_URL,REQUEST_RETURN_URL,GET_SELLER_ORDERS_URL,UPDATE_ORDER_STATUS_URL } from "../../config/urls"
+import { CREATE_RAZORPAY_ORDER_URL,VERIFY_PAYMENT_URL,RELEASE_CHECKOUT_URL,GET_MY_ORDERS_URL,CANCEL_ORDER_URL,GET_ORDER_INVOICE_URL,REQUEST_RETURN_URL,GET_SELLER_ORDERS_URL,UPDATE_ORDER_STATUS_URL } from "../../config/urls"
 import store from "../reduxStore"
 import {
     setPendingOrder,
@@ -160,6 +160,59 @@ export const requestReturn = async (orderId, reason) => {
 
 // ── Reset order state (called when checkout modal closes) ──
 export { resetOrder }
+
+// ── Download the invoice PDF of one of the buyer's orders ──
+// The server answers with a PDF FILE, not JSON, so the request asks for a "blob" and the
+// browser is then told to save it. Nothing goes into Redux: a download changes no app data.
+// On failure this throws an Error whose message is safe to show the buyer.
+
+// 'attachment; filename="INV-20261211-A1B2C3.pdf"'  ->  'INV-20261211-A1B2C3.pdf'
+// (readable cross-origin because the backend lists Content-Disposition in CORS exposedHeaders)
+const getFileNameFromHeader = (header) => {
+    const match = /filename="?([^";]+)"?/i.exec(header || "")
+    return match ? match[1].replace(/[^\w.-]/g, "_") : null
+}
+
+const saveBlobAsFile = (blob, fileName) => {
+    const url = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }))
+    const link = document.createElement("a")
+    link.href = url
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    // Release the memory later — revoking at once can cancel the save in some browsers
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
+// With responseType "blob" even an error body (JSON) arrives as a Blob, so read it as text first
+const getInvoiceErrorMessage = async (error) => {
+    const data = error.response?.data
+    if (data instanceof Blob) {
+        try {
+            const parsed = JSON.parse(await data.text())
+            if (parsed?.message) return parsed.message
+        } catch {
+            // not JSON — use the default message below
+        }
+    }
+    return "Failed to download invoice."
+}
+
+export const downloadInvoice = async (orderId) => {
+    try {
+        const response = await axios.get(GET_ORDER_INVOICE_URL(orderId), {
+            withCredentials: true,
+            responseType: "blob",
+        })
+
+        const fileName = getFileNameFromHeader(response.headers["content-disposition"])
+            || `invoice-${orderId.slice(-6).toUpperCase()}.pdf`
+        saveBlobAsFile(response.data, fileName)
+    } catch (error) {
+        throw new Error(await getInvoiceErrorMessage(error))
+    }
+}
 
 // ── Fetch ONE page of orders for the logged-in seller ──
 // fetchSellerOrders({ page: 2 }) loads page 2. With no page it RELOADS THE CURRENT PAGE, which is

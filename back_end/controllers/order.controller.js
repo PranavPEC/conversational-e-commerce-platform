@@ -3,6 +3,8 @@ import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { emitOrderStatusChanged } from "../socket/emitters.js";
 import { releaseOrderStock } from "../utils/inventory.js";
 import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
+import { buildInvoiceData, getInvoiceBlockReason } from "../utils/invoice.js";
+import { renderInvoicePdf } from "../utils/invoicePdf.js";
 
 // Same tie-breaking rule as products: end the sort with _id so pages never repeat or skip rows.
 const ORDER_SORT = { createdAt: -1, _id: -1 };   // newest first
@@ -82,6 +84,48 @@ export const getOrderById = async (req, res) => {
     }
 };
 
+
+// Download Invoice  (Buyer Only) — sends a PDF file
+// The invoice is built fresh from the saved order each time, so nothing extra is stored.
+export const downloadInvoice = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id)
+            .populate("user", "name email")
+            .populate("seller", "name")
+            .populate("products.product", "title");
+
+        if (!order) {
+            return sendError(res, 404, "Order Not Found.");
+        }
+
+        // Only the buyer who placed the order (same rule as getOrderById / cancelOrder)
+        if (order.user?._id.toString() !== req.userId) {
+            return sendError(res, 403, "Unauthorized Access.");
+        }
+
+        // Paid, accepted by the seller, and not cancelled / rejected / refunded
+        const blockReason = getInvoiceBlockReason(order);
+        if (blockReason) {
+            return sendError(res, 400, blockReason);
+        }
+
+        // Draw the whole PDF BEFORE sending anything: if drawing fails we can still answer
+        // with a normal JSON error instead of a broken half-downloaded file.
+        const invoiceData = buildInvoiceData(order);
+        const pdfBuffer = await renderInvoicePdf(invoiceData);
+
+        res.status(200);
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `attachment; filename="${invoiceData.invoiceNumber}.pdf"`);
+        res.setHeader("Content-Length", pdfBuffer.length);
+        res.setHeader("Cache-Control", "private, no-store");   // personal document: never cached by proxies
+        return res.end(pdfBuffer);
+
+    } catch (error) {
+        console.error(error);
+        return sendError(res, 500, "Internal Server Error", error.message);
+    }
+};
 
 // Update Order Status — Seller (own orders) or Admin, subject to ALLOWED_TRANSITIONS
 export const updateOrderStatus = async (req, res) => {

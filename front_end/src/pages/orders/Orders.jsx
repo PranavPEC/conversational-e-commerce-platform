@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
-import { fetchUserOrders, cancelOrder, requestReturn } from '../../redux/reduxActions'
+import { fetchUserOrders, cancelOrder, requestReturn, downloadInvoice } from '../../redux/reduxActions'
 import { useTranslation } from 'react-i18next'
 import AccountSidebar from '../../components/common_components/AccountSidebar'
 import OrdersLoading from './OrdersLoading.jsx'
@@ -18,6 +18,24 @@ function Orders() {
     const navigate = useNavigate()
     const getProductDetailRoute = (id) => navigationStrings.PRODUCT_DETAIL.replace(':id', id)
     const { orders, ordersLoading, ordersError, ordersPagination } = useSelector(state => state.order)
+
+    // Invoice downloads: which orders are downloading right now, and the last error per order.
+    // Kept here (not in Redux) because a download changes no app data. Each order has its own
+    // state, so one slow download never blocks another card.
+    const [downloadingIds, setDownloadingIds] = useState([])
+    const [invoiceErrors, setInvoiceErrors] = useState({})
+
+    const handleDownloadInvoice = async (id) => {
+        setDownloadingIds(current => [...current, id])
+        setInvoiceErrors(current => ({ ...current, [id]: null }))
+        try {
+            await downloadInvoice(id)
+        } catch (error) {
+            setInvoiceErrors(current => ({ ...current, [id]: error.message }))
+        } finally {
+            setDownloadingIds(current => current.filter(item => item !== id))
+        }
+    }
 
     useEffect(() => {
         fetchUserOrders().catch(() => {
@@ -60,6 +78,9 @@ function Orders() {
                             onProductClick={(id) => navigate(getProductDetailRoute(id))}
                             onCancel={handleCancelOrder}
                             onRequestReturn={(id, reason) => requestReturn(id, reason).catch(() => {})}
+                            onDownloadInvoice={handleDownloadInvoice}
+                            isInvoiceLoading={downloadingIds.includes(order._id)}
+                            invoiceError={invoiceErrors[order._id]}
                         />
                     ))}
                 </div>

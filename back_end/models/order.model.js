@@ -32,6 +32,12 @@ const orderSchema = new mongoose.Schema({
             price: {
                 type: Number,
                 required: true
+            },
+            // Title snapshot — the invoice must keep saying what was bought even if the
+            // seller later renames or deletes the product. (Not required: orders placed
+            // before this field existed simply don't have it.)
+            title: {
+                type: String
             }
         }
     ],

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Package } from 'lucide-react'
+import { Package, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '../../utils/CommonFunctions.js'
 import {formatCurrency} from '../../utils/CommonFunctions.js'
@@ -22,12 +22,22 @@ const STATUS_CONFIG = {
 
 const RETURN_STATUSES = ['return_requested', 'return_approved', 'return_rejected', 'refunded']
 
+// An invoice exists once the seller accepted a PAID order and the sale still stands
+// (not pending approval, cancelled, rejected or refunded).
+// The server is the real gatekeeper (back_end/utils/invoice.js) — this only decides whether
+// to SHOW the button, so keep the two lists in sync.
+const INVOICE_STATUSES = ['placed', 'shipped', 'delivered', 'return_requested', 'return_approved', 'return_rejected']
+const canDownloadInvoice = (order) => order.paymentStatus === 'paid' && INVOICE_STATUSES.includes(order.status)
+
 // Props:
 //   order          — full order object from Redux (products populated from backend)
 //   onProductClick — called with product._id, navigates to /product/:id
 //   onCancel       — called with order._id, dispatches cancelOrder
 //   isSellerView   — toggles seller action buttons instead of user cancel button
 //   onApprove/onReject/onShip/onDeliver — seller status action callbacks
+//   onDownloadInvoice — called with order._id, downloads the invoice PDF (buyer view only)
+//   isInvoiceLoading  — true while THIS order's invoice is being downloaded (disables the button)
+//   invoiceError      — error message of the last failed download for this order, or empty
 function OrderCard({
     order,
     onProductClick,
@@ -41,6 +51,9 @@ function OrderCard({
     onApproveReturn,
     onRejectReturn,
     onRefund,
+    onDownloadInvoice,
+    isInvoiceLoading = false,
+    invoiceError = null,
 }) {
     const { t, i18n } = useTranslation('orders')
     const isRTL = i18n.dir() === 'rtl'
@@ -182,6 +195,12 @@ function OrderCard({
                             {order.returnReason}
                         </p>
                     )}
+
+                    {!isSellerView && invoiceError && (
+                        <p role='alert' className='text-red-400 text-xs mt-1'>
+                            {invoiceError}
+                        </p>
+                    )}
                 </div>
 
                 <div className='flex items-center gap-4 flex-shrink-0'>
@@ -251,6 +270,17 @@ function OrderCard({
                         </div>
                     ) : (
                         <div className='flex items-center gap-2'>
+                            {canDownloadInvoice(order) && (
+                                <button
+                                    onClick={() => onDownloadInvoice(order._id)}
+                                    disabled={isInvoiceLoading}
+                                    className='flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white border border-zinc-600 hover:border-zinc-400 px-3 py-1.5 rounded-lg transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                                >
+                                    <Download size={12} />
+                                    {isInvoiceLoading ? t('downloading_invoice') : t('download_invoice')}
+                                </button>
+                            )}
+
                             {(order.status === 'placed' || order.status === 'pending_approval') && (
                                 <button
                                     onClick={() => onCancel(order._id)}

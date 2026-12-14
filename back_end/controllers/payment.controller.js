@@ -143,7 +143,8 @@ export const createRazorpayOrder = async (req, res) => {
             const groupProducts = groupItems.map(item => ({
                 product: item.product._id,
                 quantity: item.quantity,
-                price: item.product.price
+                price: item.product.price,
+                title: item.product.title
             }));
 
             const groupSubtotal = groupItems.reduce((sum, item) => {

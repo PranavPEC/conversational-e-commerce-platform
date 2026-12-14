@@ -41,5 +41,7 @@
     "mark_refunded": "Mark Refunded",
     "total": "Total",
     "address_not_available": "Address not available",
-    "continue_shopping": "Continue Shopping"
+    "continue_shopping": "Continue Shopping",
+    "download_invoice": "Download Invoice",
+    "downloading_invoice": "Downloading..."
 }

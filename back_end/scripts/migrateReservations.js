@@ -14,7 +14,7 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 dotenv.config();
 
-import Order from "../models/order.model.js";
+import Order from "../src/models/order.model.js";
 
 if (!process.env.MONGODB_URL) {
     console.error("MONGODB_URL is missing from your .env file.");

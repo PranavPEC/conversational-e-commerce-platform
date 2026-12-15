@@ -17,8 +17,8 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 dotenv.config();
 
-import Product from "../models/user.product.js";
-import { reserveStock } from "../utils/inventory.js";
+import Product from "../src/models/user.product.js";
+import { reserveStock } from "../src/utils/inventory.js";
 
 if (!process.env.MONGODB_URL) {
     console.error("MONGODB_URL is missing from your .env file.");

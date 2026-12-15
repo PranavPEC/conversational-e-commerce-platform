@@ -17,7 +17,7 @@ await mongoose.connect(process.env.MONGODB_URL);
 console.log("DB Connected ✅");
 
 // Import the model AFTER connecting so mongoose uses the live connection
-const { default: Product } = await import("../models/user.product.js");
+const { default: Product } = await import("../src/models/user.product.js");
 
 // Find every product whose category is stored as a plain string ($type 2 = BSON string)
 const stringProducts = await Product.find({ category: { $type: "string" } });

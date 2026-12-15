@@ -17,13 +17,13 @@ import dotenv from "dotenv";
 import bcryptjs from "bcryptjs";
 dotenv.config();
 
-import User from "../models/user.model.js";
-import Product from "../models/user.product.js";
-import Order from "../models/order.model.js";
-import Address from "../models/address.model.js";
-import Coupon from "../models/coupon.model.js";
-import Cart from "../models/user.cart.js";
-import Wishlist from "../models/wishlist.model.js";
+import User from "../src/models/user.model.js";
+import Product from "../src/models/user.product.js";
+import Order from "../src/models/order.model.js";
+import Address from "../src/models/address.model.js";
+import Coupon from "../src/models/coupon.model.js";
+import Cart from "../src/models/user.cart.js";
+import Wishlist from "../src/models/wishlist.model.js";
 
 if (!process.env.MONGODB_URL) {
     console.error("MONGODB_URL is missing from your .env file.");

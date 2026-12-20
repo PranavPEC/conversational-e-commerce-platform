@@ -51,7 +51,7 @@ export const toggleCouponStatus = async ({ id, isActive }) => {
     dispatch(setCouponMgmtError(null))
     dispatch(setCouponMgmtSuccess(null))
     try {
-        const { data } = await axios.put(UPDATE_COUPON_STATUS_URL(id), { isActive }, { withCredentials: true })
+        const { data } = await axios.patch(UPDATE_COUPON_STATUS_URL(id), { isActive }, { withCredentials: true })
         dispatch(updateCouponInList(data.data.coupon))
         dispatch(setCouponMgmtSuccess("updated_success"))
     } catch (error) {

@@ -1,5 +1,4 @@
 import express from "express";
-
 import {
     createAddress,
     getUserAddresses,
@@ -7,15 +6,15 @@ import {
     deleteAddress,
     setDefaultAddress
 } from "../controllers/address.controller.js";
-
 import { checkAuth } from "../middleware/checkAuth.user.js";
 
+// Mounted at /api/v1/addresses. The list is already scoped to the logged-in user.
 const addressRouter = express.Router();
 
-addressRouter.post("/add", checkAuth, createAddress);
-addressRouter.get("/myaddresses", checkAuth, getUserAddresses);
-addressRouter.put("/update/:id", checkAuth, updateAddress);
-addressRouter.delete("/delete/:id", checkAuth, deleteAddress);
-addressRouter.put("/set-default/:id", checkAuth, setDefaultAddress);
+addressRouter.get("/", checkAuth, getUserAddresses);
+addressRouter.post("/", checkAuth, createAddress);
+addressRouter.patch("/:id", checkAuth, updateAddress);
+addressRouter.delete("/:id", checkAuth, deleteAddress);
+addressRouter.put("/:id/default", checkAuth, setDefaultAddress);
 
 export default addressRouter;

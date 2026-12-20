@@ -31,7 +31,7 @@ const canDownloadInvoice = (order) => order.paymentStatus === 'paid' && INVOICE_
 
 // Props:
 //   order          — full order object from Redux (products populated from backend)
-//   onProductClick — called with product._id, navigates to /product/:id
+//   onProductClick — called with product._id, navigates to /products/:id
 //   onCancel       — called with order._id, dispatches cancelOrder
 //   isSellerView   — toggles seller action buttons instead of user cancel button
 //   onApprove/onReject/onShip/onDeliver — seller status action callbacks

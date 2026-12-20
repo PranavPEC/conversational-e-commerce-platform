@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 
 import Navbar from '../components/navbar/Navbar.jsx'
@@ -43,6 +43,7 @@ const APP_ROUTES = [
     { path: navigationStrings.RESET_PASSWORD, element: <ResetPassword /> },
     { path: navigationStrings.PRODUCTS, element: <ProductListing /> },
     { path: navigationStrings.PRODUCT_DETAIL, element: <ProductDetail /> },
+    { path: navigationStrings.LEGACY_PRODUCT_DETAIL, element: <LegacyProductRedirect /> },
     { path: navigationStrings.TERMS, element: <Terms /> },
     { path: navigationStrings.PRIVACY_POLICY, element: <PrivacyPolicy /> },
     { path: navigationStrings.CART, element: <Cart />, protected: true },
@@ -60,6 +61,16 @@ const APP_ROUTES = [
     { path: navigationStrings.WISHLIST, element: <Wishlist />, protected: true },
 ]
 
+// /product/:id was renamed to /products/:id (the list was already /products).
+// Without this route an old bookmark would fall into the catch-all below and show the
+// wrong page, so send it to the new address and keep any ?query or #hash.
+function LegacyProductRedirect() {
+    const { id } = useParams()
+    const { search, hash } = useLocation()
+    const target = navigationStrings.PRODUCT_DETAIL.replace(':id', encodeURIComponent(id))
+    return <Navigate to={target + search + hash} replace />
+}
+
 const HIDE_NAVBAR_PATHS = [
     navigationStrings.LOGIN,
     navigationStrings.SIGNUP,
@@ -68,22 +79,24 @@ const HIDE_NAVBAR_PATHS = [
     navigationStrings.RESET_PASSWORD,
 ]
 
+// Every guard redirect uses `replace`: the blocked address is swapped for the destination in the
+// history, so the Back button does not return to a page that would just redirect again.
 const resolveElement = (route, userData) => {
     if (route.adminOnly) {
-        if (!userData) return <Navigate to={navigationStrings.LOGIN} />
-        return userData.role === 'admin' ? route.element : <Navigate to={navigationStrings.HOME} />
+        if (!userData) return <Navigate to={navigationStrings.LOGIN} replace />
+        return userData.role === 'admin' ? route.element : <Navigate to={navigationStrings.HOME} replace />
     }
     if (route.sellerOnly) {
-        if (!userData) return <Navigate to={navigationStrings.LOGIN} />
+        if (!userData) return <Navigate to={navigationStrings.LOGIN} replace />
         const role = userData.role
         if (role === 'admin') return route.element
         if (role === 'seller') {
             return userData.sellerStatus === 'approved' ? route.element : <SellerPendingApproval />
         }
-        return <Navigate to={navigationStrings.HOME} />
+        return <Navigate to={navigationStrings.HOME} replace />
     }
     if (route.protected) {
-        return userData ? route.element : <Navigate to={navigationStrings.LOGIN} />
+        return userData ? route.element : <Navigate to={navigationStrings.LOGIN} replace />
     }
     return route.element
 }

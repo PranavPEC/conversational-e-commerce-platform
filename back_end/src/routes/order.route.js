@@ -1,32 +1,30 @@
 import express from "express";
-
 import {
     getUserOrders,
     getOrderById,
     updateOrderStatus,
     cancelOrder,
     requestReturn,
-    getMySellerOrders,
     downloadInvoice
 } from "../controllers/order.controller.js";
-
 import { checkAuth } from "../middleware/checkAuth.user.js";
 import { checkSeller } from "../middleware/checkSeller.middleware.js";
 import { validateObjectId } from "../middleware/validateObjectId.middleware.js";
 
+// Mounted at /api/v1/orders. The seller's list is GET /api/v1/seller/orders (seller.route.js).
+// (POST /orders was removed earlier: it created orders without payment.
+//  Orders are created only by the Razorpay flow, see POST /payments/orders.)
 const orderRouter = express.Router();
 
-// User Routes
-// (POST /order/place was removed: it created orders without payment.
-//  Orders are created only by the Razorpay flow, see /payment/create-order.)
-orderRouter.get("/myorders", checkAuth, getUserOrders);
-orderRouter.get("/seller/my-orders", checkAuth, checkSeller, getMySellerOrders);
+// Buyer routes
+orderRouter.get("/", checkAuth, getUserOrders);
 orderRouter.get("/:id", checkAuth, validateObjectId(), getOrderById);
 orderRouter.get("/:id/invoice", checkAuth, validateObjectId(), downloadInvoice);
-orderRouter.put("/cancel/:id", checkAuth, validateObjectId(), cancelOrder);
-orderRouter.put("/return/:id", checkAuth, validateObjectId(), requestReturn);
+// Cancel / return are actions, not edits: POST on a verb sub-path of the order.
+orderRouter.post("/:id/cancel", checkAuth, validateObjectId(), cancelOrder);
+orderRouter.post("/:id/return", checkAuth, validateObjectId(), requestReturn);
 
-// Seller Routes (ownership + status-transition checks happen inside the controller)
-orderRouter.put("/status/:id", checkAuth, checkSeller, validateObjectId(), updateOrderStatus);
+// Seller route (ownership + status-transition checks happen inside the controller)
+orderRouter.patch("/:id/status", checkAuth, checkSeller, validateObjectId(), updateOrderStatus);
 
 export default orderRouter;

@@ -1,0 +1,199 @@
+# ShopAI API
+
+The REST API of the ShopAI backend. This file is a reference for people calling the API: the frontend, Postman, scripts.
+
+- **Base URL:** `{SERVER}/api/v1` (for example `http://localhost:8000/api/v1`). Every path below is relative to it.
+- **Version:** `v1`. A breaking change would ship as `/api/v2` next to it.
+- **Outside `/api/v1`:** `GET /health` (returns `OK`, for hosting health checks), `GET /` (welcome message) and the Socket.io endpoint `/socket.io`.
+
+## Conventions
+
+- **Plural nouns, the HTTP method is the verb.** `POST /products` creates, `PATCH /products/:id` edits, `DELETE /products/:id` deletes.
+- **"Mine" is implied by who is logged in.** `GET /orders` lists *your* orders, `GET /addresses` *your* addresses, `/users/me` is *you*.
+- **`PATCH` changes some fields; `PUT` sets a whole thing.** `PUT /cart/coupon` sets the cart's one coupon.
+- **Actions that are not an edit are a `POST` on a verb sub-path:** `POST /orders/:id/cancel`, `POST /orders/:id/return`, `POST /payments/verify`.
+- **A seller's own lists live under `/seller`:** `/seller/products`, `/seller/orders`.
+
+## Authentication
+
+Log in with `POST /auth/login`. The server answers with an `httpOnly` cookie named `token`. Browsers must send it back, so the frontend calls the API with `withCredentials: true` and the server allows only `CLIENT_URL` as the origin. A missing, invalid or expired cookie gives `401`.
+
+The **Access** column below means: **Public** = no login · **Logged in** = any valid user · **Seller or admin** = an approved seller, or an admin · **Admin** = admin only.
+
+## Responses
+
+Every response, success or error, has the same envelope:
+
+```json
+{ "success": true,  "statusCode": 200, "message": "…", "data": { }, "error": null }
+{ "success": false, "statusCode": 404, "message": "…", "data": null, "error": null }
+```
+
+Common status codes: `400` bad input (including a malformed id in the URL) · `401` not logged in · `403` logged in but not allowed · `404` not found · `429` rate limit hit · `500` server error. Paths that do not exist answer `404`.
+
+**Rate limits** (per IP): every route 300 requests / 15 min, plus the stricter limits shown in the table for the sign-in routes.
+
+## Endpoints
+
+### Auth
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `POST` | `/auth/signup` | Public | Create an account. Multipart form; optional `profileImage` file. *(limit 5 / hour)* |
+| `POST` | `/auth/login` | Public | Body `{ email, password }`. On success sets the `token` cookie. *(limit 5 / 15 min)* |
+| `POST` | `/auth/logout` | Logged in | Ends the session. |
+| `POST` | `/auth/forgot-password` | Public | Body `{ email }`. Starts the password-reset OTP flow. *(limit 5 / 15 min)* |
+| `POST` | `/auth/verify-otp` | Public | Body `{ email, otp }`. |
+| `POST` | `/auth/reset-password` | Public | Finishes the reset flow (body fields: see `resetpassword.controller.js`). |
+| `POST` | `/auth/social` | Public | Google / Facebook sign-in. Body `{ idToken }`. *(limit 15 / 15 min)* |
+
+### Current user
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `GET` | `/users/me` | Logged in | The logged-in user's profile. |
+| `PATCH` | `/users/me` | Logged in | Edit your profile. Multipart form; optional `profileImage` file. Gender can be set only once. |
+
+### Cart
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `GET` | `/cart` | Logged in | The logged-in user's cart. |
+| `POST` | `/cart/items` | Logged in | Add a product. Body `{ productId, quantity }`. |
+| `PATCH` | `/cart/items/:productId` | Logged in | Change the quantity. Body `{ quantity }`. |
+| `DELETE` | `/cart/items/:productId` | Logged in | Remove one product from the cart. |
+| `DELETE` | `/cart/items` | Logged in | Empty the cart. |
+| `PUT` | `/cart/coupon` | Logged in | Apply a coupon (a cart has at most one). Body `{ code }`. |
+| `DELETE` | `/cart/coupon` | Logged in | Remove the applied coupon. |
+
+### Products
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `GET` | `/products` | Public | Browse products. Query: `category`, `search`, `page`, `limit`, `sort`. |
+| `GET` | `/products/:id` | Public | One product. |
+| `POST` | `/products` | Seller or admin | Create a product. Multipart form; `image` file. |
+| `PATCH` | `/products/:id` | Seller or admin | Edit a product. Multipart form; optional `image` file. |
+| `DELETE` | `/products/:id` | Seller or admin | Delete a product. |
+
+### Orders
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `GET` | `/orders` | Logged in | Your own orders. Query: `page`, `limit`. |
+| `GET` | `/orders/:id` | Logged in | One of your orders (403 if it is not yours). |
+| `GET` | `/orders/:id/invoice` | Logged in | Downloads the invoice as a PDF (`Content-Disposition: attachment`). |
+| `POST` | `/orders/:id/cancel` | Logged in | Cancel an order (an action, so POST on a verb sub-path). |
+| `POST` | `/orders/:id/return` | Logged in | Request a return. Body `{ reason }`. |
+| `PATCH` | `/orders/:id/status` | Seller or admin | Move an order to its next status. Body `{ status }`. |
+
+### Payments
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `POST` | `/payments/orders` | Logged in | Create the Razorpay order and reserve stock. Body `{ addressId }`. |
+| `POST` | `/payments/verify` | Logged in | Verify the payment signature. Body `{ razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId }`. |
+| `POST` | `/payments/release` | Logged in | Payment window closed without paying: give the held stock back. Body `{ razorpay_order_id }`. |
+
+### Addresses
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `GET` | `/addresses` | Logged in | Your saved addresses. |
+| `POST` | `/addresses` | Logged in | Add an address (body fields: see `address.controller.js`). |
+| `PATCH` | `/addresses/:id` | Logged in | Edit an address. |
+| `DELETE` | `/addresses/:id` | Logged in | Delete an address. |
+| `PUT` | `/addresses/:id/default` | Logged in | Make this your default address. |
+
+### Wishlist
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `GET` | `/wishlist` | Logged in | Your wishlist. |
+| `POST` | `/wishlist/items` | Logged in | Add a product. Body `{ productId }`. |
+| `DELETE` | `/wishlist/items/:productId` | Logged in | Remove a product. |
+
+### Coupons
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `GET` | `/coupons` | Logged in | Coupons you created. Query: `page`, `limit`. |
+| `POST` | `/coupons` | Logged in | Create a coupon. Body `{ code, discountPercent, maxDiscountAmount, minCartValue, expiryDate, usageLimit }`. |
+| `PATCH` | `/coupons/:id/status` | Logged in | Activate or deactivate. Body `{ isActive }`. |
+| `DELETE` | `/coupons/:id` | Logged in | Delete a coupon. |
+
+### Admin
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `GET` | `/admin/dashboard` | Admin | Platform statistics. |
+| `GET` | `/admin/sellers` | Admin | Seller applications. |
+| `PATCH` | `/admin/sellers/:id/status` | Admin | Approve or reject a seller. Body `{ status }`. |
+
+### Seller
+
+| Method | Path | Access | What it does |
+|---|---|---|---|
+| `GET` | `/seller/dashboard` | Seller or admin | Your sales statistics. |
+| `GET` | `/seller/products` | Seller or admin | Your own products. Query: `page`, `limit`. |
+| `GET` | `/seller/orders` | Seller or admin | Orders that contain your products. Query: `page`, `limit`. |
+| `POST` | `/seller/kyc-documents` | Logged in | Upload KYC. Multipart form; files `aadharImage` and `panImage`. |
+
+## Old URLs → new URLs
+
+Until the URL cleanup the API used un-prefixed, singular, verb-style paths. **Those paths no longer exist.** Use this table to update anything outside the repo (Postman collections, scripts).
+
+| Old | New |
+|---|---|
+| `GET /` | `GET /` (unchanged, still at the root; `GET /health` was added) |
+| `POST /signup` | `POST /auth/signup` |
+| `POST /login` | `POST /auth/login` |
+| `POST /logout` | `POST /auth/logout` |
+| `GET /read/:id` | `GET /users/me` |
+| `PUT /update/:id` | `PATCH /users/me` |
+| `DELETE /delete/:id` | *removed* (account deletion was never used by the app and did not clean up the user's orders, products or cart) |
+| `GET /getuserdata` | `GET /users/me` |
+| `POST /forgot-password` | `POST /auth/forgot-password` |
+| `POST /verify-otp` | `POST /auth/verify-otp` |
+| `POST /reset-password` | `POST /auth/reset-password` |
+| `POST /social-auth` | `POST /auth/social` |
+| `POST /cart/add` | `POST /cart/items` |
+| `GET /cart` | `GET /cart` |
+| `PUT /cart/update` | `PATCH /cart/items/:productId` |
+| `DELETE /cart/remove/:productId` | `DELETE /cart/items/:productId` |
+| `DELETE /cart/clear` | `DELETE /cart/items` |
+| `POST /cart/apply-coupon` | `PUT /cart/coupon` |
+| `POST /cart/remove-coupon` | `DELETE /cart/coupon` |
+| `GET /product/all` | `GET /products` |
+| `GET /product/my-products` | `GET /seller/products` |
+| `POST /product/create` | `POST /products` |
+| `PUT /product/update/:id` | `PATCH /products/:id` |
+| `DELETE /product/delete/:id` | `DELETE /products/:id` |
+| `GET /product/:id` | `GET /products/:id` |
+| `POST /payment/create-order` | `POST /payments/orders` |
+| `POST /payment/verify` | `POST /payments/verify` |
+| `POST /payment/release` | `POST /payments/release` |
+| `GET /order/myorders` | `GET /orders` |
+| `GET /order/seller/my-orders` | `GET /seller/orders` |
+| `GET /order/:id` | `GET /orders/:id` |
+| `GET /order/:id/invoice` | `GET /orders/:id/invoice` |
+| `PUT /order/cancel/:id` | `POST /orders/:id/cancel` |
+| `PUT /order/return/:id` | `POST /orders/:id/return` |
+| `PUT /order/status/:id` | `PATCH /orders/:id/status` |
+| `POST /coupon` | `POST /coupons` |
+| `GET /coupon/my-coupons` | `GET /coupons` |
+| `PUT /coupon/:id/status` | `PATCH /coupons/:id/status` |
+| `DELETE /coupon/:id` | `DELETE /coupons/:id` |
+| `POST /wishlist/add` | `POST /wishlist/items` |
+| `GET /wishlist/mywishlist` | `GET /wishlist` |
+| `DELETE /wishlist/remove/:productId` | `DELETE /wishlist/items/:productId` |
+| `POST /address/add` | `POST /addresses` |
+| `GET /address/myaddresses` | `GET /addresses` |
+| `PUT /address/update/:id` | `PATCH /addresses/:id` |
+| `DELETE /address/delete/:id` | `DELETE /addresses/:id` |
+| `PUT /address/set-default/:id` | `PUT /addresses/:id/default` |
+| `GET /admin/dashboard` | `GET /admin/dashboard` |
+| `GET /admin/sellers` | `GET /admin/sellers` |
+| `PUT /admin/sellers/:id/status` | `PATCH /admin/sellers/:id/status` |
+| `GET /seller/dashboard` | `GET /seller/dashboard` |
+| `POST /seller/kyc-documents` | `POST /seller/kyc-documents` |

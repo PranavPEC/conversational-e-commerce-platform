@@ -7,7 +7,10 @@ export default {
     RESET_PASSWORD: "/reset-password", 
     PRODUCTS: "/products",
     HOME: "/",
-    PRODUCT_DETAIL: "/product/:id",
+    PRODUCT_DETAIL: "/products/:id",
+    // Old URL of the product page. Bookmarks and shared links still use it, so the router
+    // redirects it to PRODUCT_DETAIL (see LegacyProductRedirect in AppRouter.jsx).
+    LEGACY_PRODUCT_DETAIL: "/product/:id",
     CART: "/cart",
     ORDERS: "/orders",
     PROFILE: "/profile",

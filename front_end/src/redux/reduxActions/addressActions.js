@@ -71,7 +71,7 @@ export const updateAddress = async (id, addressData) => {
     dispatch(setAddressesError(null))
 
     try {
-        const { data } = await axios.put(
+        const { data } = await axios.patch(
             UPDATE_ADDRESS_URL(id),
             addressData,
             { withCredentials: true }

@@ -73,7 +73,7 @@ export function preloadForPath(pathname) {
     const Page = PAGES_BY_PATH.get(pathname)
     if (Page) {
         Page.preload()
-    } else if (pathname.startsWith('/product/')) {
+    } else if (pathname.startsWith('/products/') || pathname.startsWith('/product/')) {   // '/product/' = old bookmarks (redirected)
         ProductDetail.preload()
     }
 }

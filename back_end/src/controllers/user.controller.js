@@ -105,34 +105,15 @@ export const socialAuth = async (req, res) => {
     }
 }
 
-export const getUserById = async (req, res) => {
-    try {
-        if (req.params.id !== req.userId) {
-            return sendError(res, 403, "Unauthorize Access.");
-        }
-        const user = await User.findById(req.params.id).select("-password");
-        if (!user) {
-            return sendError(res, 404, "User Not Found.")
-        }
-        return sendSuccess(res, 200, "User Fetched Successfully.", { user });
-    }
-    catch (error) {
-        console.error(error);
-        return sendError(res, 500, "Internal Server Error", error.message);
-    }
-}
-
+// PATCH /users/me — you can only ever edit your own account, so the id comes from the login,
+// not from the URL.
 export const updateUser = async (req, res) => {
     try {
-        if (req.params.id !== req.userId) {
-            return sendError(res, 403, "Unauthorize Access.");
-        }
-
         const { name, email, phone, dateOfBirth, gender } = req.body;
 
         // ── Fetch first so we can enforce the gender-lock rule before saving ──
         // findByIdAndUpdate would blindly overwrite; we need the current value.
-        const user = await User.findById(req.params.id).select("-password");
+        const user = await User.findById(req.userId).select("-password");
         if (!user) {
             return sendError(res, 404, "User Not Found.");
         }
@@ -173,22 +154,6 @@ export const updateUser = async (req, res) => {
     }
 }
 
-export const deleteUser = async (req, res) => {
-    try {
-        if (req.params.id !== req.userId) {
-            return sendError(res, 403, "Unauthorize Access.");
-        }
-        const user = await User.findByIdAndDelete(req.params.id, { new: true }).select("-password");
-        if (!user) {
-            return sendError(res, 404, "User Not Found.");
-        }
-        return sendSuccess(res, 200, "User Deleted Successfully.", { user });
-    }
-    catch (error) {
-        console.error(error);
-        return sendError(res, 500, "Internal Server Error", error.message);
-    }
-}
 
 export const login = async (req, res) => {
     try {

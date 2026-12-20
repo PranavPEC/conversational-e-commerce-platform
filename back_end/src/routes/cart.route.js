@@ -8,22 +8,17 @@ import {
     applyCoupon,
     removeCoupon,
 } from "../controllers/cart.controller.js";
-
 import { checkAuth } from "../middleware/checkAuth.user.js";
 
+// Mounted at /api/v1/cart. The cart is one per-user resource; "items" and "coupon" live inside it.
 const cartRouter = express.Router();
 
-cartRouter.post("/add", checkAuth, addToCart);
-
 cartRouter.get("/", checkAuth, getCart);
-
-cartRouter.put("/update", checkAuth, updateCartItem);
-
-cartRouter.delete("/remove/:productId", checkAuth, removeCartItem);
-
-cartRouter.delete("/clear", checkAuth, clearCart);
-
-cartRouter.post("/apply-coupon", checkAuth, applyCoupon);
-cartRouter.post("/remove-coupon", checkAuth, removeCoupon);
+cartRouter.post("/items", checkAuth, addToCart);
+cartRouter.patch("/items/:productId", checkAuth, updateCartItem);
+cartRouter.delete("/items/:productId", checkAuth, removeCartItem);
+cartRouter.delete("/items", checkAuth, clearCart);
+cartRouter.put("/coupon", checkAuth, applyCoupon);
+cartRouter.delete("/coupon", checkAuth, removeCoupon);
 
 export default cartRouter;

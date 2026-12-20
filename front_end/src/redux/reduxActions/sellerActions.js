@@ -76,7 +76,7 @@ export const updateProduct = async ({ id, formData }) => {
     dispatch(setSellerSuccess(null))
 
     try {
-        const { data } = await axios.put(
+        const { data } = await axios.patch(
             UPDATE_PRODUCT_URL(id),
             formData,
             { withCredentials: true }

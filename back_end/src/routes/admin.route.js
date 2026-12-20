@@ -3,10 +3,11 @@ import { getDashboardStats, getSellerApplications, updateSellerStatus } from "..
 import { checkAuth } from "../middleware/checkAuth.user.js";
 import { checkAdmin } from "../middleware/checkAdmin.middleware.js";
 
+// Mounted at /api/v1/admin
 const adminRouter = express.Router();
 
 adminRouter.get("/dashboard", checkAuth, checkAdmin, getDashboardStats);
 adminRouter.get("/sellers", checkAuth, checkAdmin, getSellerApplications);
-adminRouter.put("/sellers/:id/status", checkAuth, checkAdmin, updateSellerStatus);
+adminRouter.patch("/sellers/:id/status", checkAuth, checkAdmin, updateSellerStatus);
 
 export default adminRouter;

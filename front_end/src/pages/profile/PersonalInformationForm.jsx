@@ -80,7 +80,6 @@ function PersonalInformationForm({ userData, isEditing, avatarFile, onCancel, on
         setSaving(true)
         try {
             await updateUserProfile({
-                id: userData._id,
                 name: form.name,
                 email: userData.email,   // read-only in this form, sent unchanged
                 phone: form.phone,

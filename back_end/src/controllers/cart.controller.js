@@ -119,7 +119,9 @@ export const getCart = async (req, res) => {
 export const updateCartItem = async (req, res) => {
     try {
 
-        const { productId, quantity } = req.body;
+        // PATCH /cart/items/:productId  — the product is in the URL, the new quantity in the body.
+        const { productId } = req.params;
+        const { quantity } = req.body;
 
         if (!quantity || quantity < 1) {
             return sendError(res, 400, "Quantity must be greater than 0.");

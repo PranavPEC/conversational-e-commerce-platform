@@ -121,7 +121,7 @@ export const cancelOrder = async (orderId) => {
     dispatch(setOrdersError(null))
 
     try {
-        const { data } = await axios.put(
+        const { data } = await axios.post(
             CANCEL_ORDER_URL(orderId),
             {},
             { withCredentials: true }
@@ -142,7 +142,7 @@ export const requestReturn = async (orderId, reason) => {
     dispatch(setOrdersError(null))
 
     try {
-        const { data } = await axios.put(
+        const { data } = await axios.post(
             REQUEST_RETURN_URL(orderId),
             { reason },
             { withCredentials: true }
@@ -249,7 +249,7 @@ export const updateSellerOrderStatus = async (orderId, status) => {
     dispatch(setSellerOrdersError(null))
 
     try {
-        const { data } = await axios.put(
+        const { data } = await axios.patch(
             UPDATE_ORDER_STATUS_URL(orderId),
             { status },
             { withCredentials: true }

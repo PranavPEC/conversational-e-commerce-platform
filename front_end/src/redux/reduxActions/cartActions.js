@@ -73,9 +73,9 @@ export const updateCart = async ({ productId, quantity }) => {
     dispatch(setItemLoading({ productId, value: true }))
 
     try {
-        await axios.put(
-            UPDATE_CART_URL,
-            { productId, quantity },
+        await axios.patch(
+            UPDATE_CART_URL(productId),
+            { quantity },
             { withCredentials: true }
         )
         await _fetchCartFromAPI(true)   // silent — no flash
@@ -127,7 +127,7 @@ export const applyCoupon = async (code) => {
     dispatch(setCouponError(null))
 
     try {
-        const { data } = await axios.post(APPLY_COUPON_URL, { code }, { withCredentials: true })
+        const { data } = await axios.put(APPLY_COUPON_URL, { code }, { withCredentials: true })
         await _fetchCartFromAPI(true)
         return data
     } catch (error) {
@@ -145,7 +145,7 @@ export const removeCoupon = async () => {
     dispatch(setCouponError(null))
 
     try {
-        await axios.post(REMOVE_COUPON_URL, {}, { withCredentials: true })
+        await axios.delete(REMOVE_COUPON_URL, { withCredentials: true })
         return await _fetchCartFromAPI(true)
     } catch (error) {
         dispatch(setCouponError(

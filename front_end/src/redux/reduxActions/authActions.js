@@ -112,7 +112,7 @@ export const verifyOTP = async ({ email, otp }) => {
 };
 
 // ── Update Profile ──
-export const updateUserProfile = async ({ id, name, email, phone, dateOfBirth, gender, profileImageFile }) => {
+export const updateUserProfile = async ({ name, email, phone, dateOfBirth, gender, profileImageFile }) => {
 
   // Always builds multipart/form-data now (via buildFormData) instead of
   // JSON — this one request can carry text fields alone, an avatar alone,
@@ -125,8 +125,8 @@ export const updateUserProfile = async ({ id, name, email, phone, dateOfBirth, g
     'profileImage'
   );
 
-  const { data } = await axios.put(
-    UPDATE_USER_URL(id),
+  const { data } = await axios.patch(
+    UPDATE_USER_URL,
     formData,
     {
       withCredentials: true,

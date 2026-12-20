@@ -1,18 +1,11 @@
 import express from "express";
 import http from "http";
 import dotenv from "dotenv";
-import userRouter from "./src/routes/user.route.js";
+import apiRouter, { API_BASE } from "./src/routes/index.js";
+import { home } from "./src/controllers/user.controller.js";
 import cookieParser from "cookie-parser";
 import mongoConnect from "./src/config/db.js";
-import cartRouter from "./src/routes/cart.route.js";
-import productRouter from "./src/routes/product.route.js";
-import paymentRouter from "./src/routes/payment.route.js";
-import orderRouter from "./src/routes/order.route.js";
-import couponRouter from "./src/routes/coupon.route.js";
-import wishlistRouter from "./src/routes/wishlist.route.js";
-import addressRouter from "./src/routes/address.route.js";
-import adminRouter from "./src/routes/admin.route.js";
-import sellerRouter from "./src/routes/seller.route.js";
+import { sendSuccess } from "./src/utils/apiResponse.js";
 import { globalLimiter } from "./src/middleware/rateLimiter.js";
 import { initSocket } from "./src/socket/socketServer.js";
 import { releaseExpiredReservations } from "./src/utils/inventory.js";
@@ -40,16 +33,13 @@ app.use(globalLimiter);
 app.set("trust proxy", 1); // trust first proxy
 const port=process.env.PORT || 5000;
 
-app.use("/",userRouter);
-app.use("/cart",cartRouter);
-app.use("/product",productRouter);
-app.use("/order",orderRouter);
-app.use("/payment",paymentRouter);
-app.use("/address",addressRouter);
-app.use("/wishlist",wishlistRouter);
-app.use("/admin",adminRouter);
-app.use("/seller",sellerRouter);
-app.use("/coupon", couponRouter);
+// Health check for hosting platforms. Deliberately NOT under /api/v1.
+app.get("/health", (req, res) => sendSuccess(res, 200, "OK"));
+// Some hosts ping "/" instead of /health, so the root keeps answering with the welcome message.
+app.get("/", home);
+
+// The whole REST API lives under /api/v1 (see src/routes/index.js and API.md).
+app.use(API_BASE, apiRouter);
 
 const server = http.createServer(app);
 initSocket(server);

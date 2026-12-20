@@ -74,7 +74,7 @@ export const updateSellerApplicationStatus = async (sellerId, status) => {
     dispatch(setSellerApplicationsError(null))
 
     try {
-        const { data } = await axios.put(
+        const { data } = await axios.patch(
             UPDATE_SELLER_STATUS_URL(sellerId),
             { status },
             { withCredentials: true }

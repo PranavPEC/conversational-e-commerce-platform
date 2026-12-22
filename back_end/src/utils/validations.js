@@ -21,3 +21,8 @@ export const isValidPassword = (password) => {
 
     return null;
 };
+
+// True only when EVERY value is a plain string. Request bodies can carry objects or arrays
+// where we expect text; checking the type is the second line of defence next to
+// rejectOperatorKeys (it also gives a clean 400 instead of a confusing 500).
+export const areStrings = (...values) => values.every((value) => typeof value === "string");

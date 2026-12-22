@@ -1,6 +1,6 @@
 import bcryptjs from "bcryptjs";
 import User from "../models/user.model.js";
-import { isValidPassword } from "../utils/validations.js";
+import { areStrings, isValidPassword } from "../utils/validations.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 
 export const resetPassword = async (req, res) => {
@@ -11,6 +11,9 @@ export const resetPassword = async (req, res) => {
         // ── Required Fields Validation ──
         if (!resetToken || !newPassword) {
             return sendError(res, 400, "Please provide complete information.");
+        }
+        if (!areStrings(resetToken, newPassword)) {
+            return sendError(res, 400, "Invalid input.");
         }
 
         // ── Password Validation ──

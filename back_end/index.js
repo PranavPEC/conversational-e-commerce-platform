@@ -7,6 +7,7 @@ import cookieParser from "cookie-parser";
 import mongoConnect from "./src/config/db.js";
 import { sendSuccess } from "./src/utils/apiResponse.js";
 import { globalLimiter } from "./src/middleware/rateLimiter.js";
+import { rejectOperatorKeys } from "./src/middleware/rejectOperatorKeys.js";
 import { initSocket } from "./src/socket/socketServer.js";
 import { releaseExpiredReservations } from "./src/utils/inventory.js";
 import helmet from "helmet";
@@ -30,6 +31,8 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(globalLimiter);
+// Refuse "$operator" keys in JSON / form bodies and query strings (multipart routes add it after multer).
+app.use(rejectOperatorKeys);
 app.set("trust proxy", 1); // trust first proxy
 const port=process.env.PORT || 5000;
 

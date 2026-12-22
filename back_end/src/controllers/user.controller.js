@@ -5,6 +5,7 @@ import generateToken from "../config/token.js";
 import uploadOnCloudinary from "../config/cloudinary.js";
 import adminAuth from "../config/firebaseAdmin.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
+import { areStrings } from "../utils/validations.js";
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCK_TIME = 15 * 60 * 1000; // 15 minutes
 
@@ -18,6 +19,9 @@ export const createNewUser = async (req, res) => {
         let { name, email, password, role } = req.body;
         if (!name || !email || !password || !role) {
             return sendError(res, 400, "Please provide Complete Info");
+        }
+        if (!areStrings(name, email, password, role)) {
+            return sendError(res, 400, "Invalid input.");
         }
         let existUser = await User.findOne({ email });
         if (existUser) {
@@ -64,7 +68,7 @@ export const createNewUser = async (req, res) => {
 export const socialAuth = async (req, res) => {
     try {
         const { idToken } = req.body;
-        if (!idToken) {
+        if (!idToken || !areStrings(idToken)) {
             return sendError(res, 400, "ID Token is required");
         }
 
@@ -160,6 +164,9 @@ export const login = async (req, res) => {
         let { email, password } = req.body;
         if (!email || !password) {
             return sendError(res, 400, "Please provide Complete Info");
+        }
+        if (!areStrings(email, password)) {
+            return sendError(res, 400, "Invalid input.");
         }
         let existUser = await User.findOne({ email });
         if (!existUser) {

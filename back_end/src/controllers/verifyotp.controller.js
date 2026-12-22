@@ -1,6 +1,7 @@
 import User from "../models/user.model.js";
 import crypto from "crypto";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
+import { areStrings } from "../utils/validations.js";
 
 export const verifyOTP = async (req, res) => {
     try {
@@ -10,6 +11,9 @@ export const verifyOTP = async (req, res) => {
         // ── Validation ──
         if (!email || !otp) {
             return sendError(res, 400, "Email and OTP are required.");
+        }
+        if (!areStrings(email, otp)) {
+            return sendError(res, 400, "Invalid input.");
         }
 
         // ── Find User ──

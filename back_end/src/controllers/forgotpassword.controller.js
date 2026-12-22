@@ -1,6 +1,7 @@
 import User from "../models/user.model.js";
 import { sendEmail } from "../utils/sendEmail.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
+import { areStrings } from "../utils/validations.js";
 
 export const forgotPassword = async (req, res) => {
     //console.log("Forgot Password Controller Hits.")
@@ -9,6 +10,9 @@ export const forgotPassword = async (req, res) => {
         const { email } = req.body;
         if (!email) {
             return sendError(res, 400, "Email is Required")
+        }
+        if (!areStrings(email)) {
+            return sendError(res, 400, "Invalid input.");
         }
         const user = await User.findOne({ email });
 

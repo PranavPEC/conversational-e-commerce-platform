@@ -29,9 +29,18 @@ Every response, success or error, has the same envelope:
 { "success": false, "statusCode": 404, "message": "…", "data": null, "error": null }
 ```
 
-Common status codes: `400` bad input (including a malformed id in the URL) · `401` not logged in · `403` logged in but not allowed · `404` not found · `429` rate limit hit · `500` server error. Paths that do not exist answer `404`.
+Common status codes: `400` bad input (including a malformed id in the URL) · `401` not logged in · `403` logged in but not allowed · `404` not found · `429` rate limit hit · `500` server error · `502` the image storage service (Cloudinary) failed. Paths that do not exist answer `404`.
 
 **Rate limits** (per IP): every route 300 requests / 15 min, plus the stricter limits shown in the table for the sign-in routes.
+
+## Uploads
+
+The endpoints that take files (`POST /auth/signup`, `PATCH /users/me`, `POST /products`, `PATCH /products/:id`, `POST /seller/kyc-documents`) expect a **multipart form**. The rules:
+
+- images only: JPEG, PNG or WebP, checked by the file's content, not just its name or label
+- at most **5 MB** per image, at most 2 files per request, and only the file fields these endpoints name
+- a file that breaks a rule answers `400` with a message
+- if the image storage service is down the request answers `502` and **nothing is saved**: the existing profile photo or product image is kept, and no account, product or KYC application is created without its image
 
 ## Endpoints
 

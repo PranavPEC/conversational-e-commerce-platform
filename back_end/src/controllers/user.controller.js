@@ -2,7 +2,7 @@
 import User from "../models/user.model.js";
 import bcryptjs from "bcryptjs";
 import generateToken from "../config/token.js";
-import uploadOnCloudinary from "../config/cloudinary.js";
+import uploadOnCloudinary, { UploadError } from "../config/cloudinary.js";
 import adminAuth from "../config/firebaseAdmin.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { areStrings } from "../utils/validations.js";
@@ -29,7 +29,7 @@ export const createNewUser = async (req, res) => {
         }
         let profileImage;
         if (req.file) {
-            profileImage = await uploadOnCloudinary(req.file.path);
+            profileImage = await uploadOnCloudinary(req.file);
         }
         if(role === 'admin'){
             role='user'; // Prevent users from creating admin accounts
@@ -60,6 +60,9 @@ export const createNewUser = async (req, res) => {
         return sendSuccess(res, 201, "User Created Successfully");
     }
     catch (error) {
+        if (error instanceof UploadError) {
+            return sendError(res, 502, error.message);
+        }
         console.error(error);
         return sendError(res, 500, "Internal Server Error", error.message);
     }
@@ -145,7 +148,7 @@ export const updateUser = async (req, res) => {
         }
 
         if (req.file) {
-            user.profileImage = await uploadOnCloudinary(req.file.path);
+            user.profileImage = await uploadOnCloudinary(req.file);
         }
 
         await user.save();
@@ -153,6 +156,9 @@ export const updateUser = async (req, res) => {
         return sendSuccess(res, 200, "User Fetched Successfully.", { user });
     }
     catch (error) {
+        if (error instanceof UploadError) {
+            return sendError(res, 502, error.message);
+        }
         console.error(error);
         return sendError(res, 500, "Internal Server Error", error.message);
     }

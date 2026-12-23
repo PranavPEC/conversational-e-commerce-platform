@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Product from "../models/user.product.js";
 import Order from "../models/order.model.js";
 import User from "../models/user.model.js"
-import uploadOnCloudinary from "../config/cloudinary.js"
+import uploadOnCloudinary, { UploadError } from "../config/cloudinary.js"
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { emitSellerApplicationSubmitted } from "../socket/emitters.js";
 
@@ -116,8 +116,11 @@ export const submitSellerKycDocuments = async (req, res) => {
       return sendError(res, 400, "Aadhar and PAN card images are required.");
     }
 
-    const aadharImage = await uploadOnCloudinary(req.files.aadharImage[0].path);
-    const panImage = await uploadOnCloudinary(req.files.panImage[0].path);
+    // Both uploads must succeed, otherwise nothing is saved (a failure throws UploadError).
+    const [aadharImage, panImage] = await Promise.all([
+      uploadOnCloudinary(req.files.aadharImage[0]),
+      uploadOnCloudinary(req.files.panImage[0]),
+    ]);
 
     user.sellerDocuments = {
       aadharNumber,
@@ -136,6 +139,9 @@ export const submitSellerKycDocuments = async (req, res) => {
       sellerDocuments: user.sellerDocuments,
     });
   } catch (error) {
+    if (error instanceof UploadError) {
+      return sendError(res, 502, error.message);
+    }
     console.error(error);
     return sendError(res, 500, "Internal Server Error", error.message);
   }

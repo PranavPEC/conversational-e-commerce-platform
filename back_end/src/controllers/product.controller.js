@@ -1,5 +1,5 @@
 ﻿import Product, { PRODUCT_CATEGORIES } from "../models/user.product.js";
-import uploadOnCloudinary from "../config/cloudinary.js";
+import uploadOnCloudinary, { UploadError } from "../config/cloudinary.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { emitStockUpdate } from "../socket/emitters.js";
 import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
@@ -56,11 +56,11 @@ export const createProduct = async (req, res) => {
             return sendError(res, 400, "Price and stock cannot be negative.");
         }
 
-        // Upload image to Cloudinary if provided
-        // uploadOnCloudinary reads from file path, uploads, deletes temp file, returns URL
+        // Upload the image to Cloudinary if one was sent. If the upload fails this throws
+        // UploadError, so no product is created without the image the seller chose.
         let image;
         if (req.file) {
-            image = await uploadOnCloudinary(req.file.path);
+            image = await uploadOnCloudinary(req.file);
         }
 
         const newProduct = await Product.create({
@@ -76,6 +76,9 @@ export const createProduct = async (req, res) => {
         return sendSuccess(res, 201, "Product Created Successfully.", { product: newProduct });
 
     } catch (error) {
+        if (error instanceof UploadError) {
+            return sendError(res, 502, error.message);
+        }
         console.error(error);
         return sendError(res, 500, "Internal Server Error", error.message);
     }
@@ -237,7 +240,7 @@ export const updateProduct = async (req, res) => {
 
         // If a new image was uploaded, replace the old one
         if (req.file) {
-            product.image = await uploadOnCloudinary(req.file.path);
+            product.image = await uploadOnCloudinary(req.file);
         }
 
         await product.save();
@@ -248,6 +251,9 @@ export const updateProduct = async (req, res) => {
         return sendSuccess(res, 200, "Product Updated Successfully.", { product });
 
     } catch (error) {
+        if (error instanceof UploadError) {
+            return sendError(res, 502, error.message);
+        }
         console.error(error);
         return sendError(res, 500, "Internal Server Error", error.message);
     }

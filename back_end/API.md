@@ -4,7 +4,7 @@ The REST API of the ShopAI backend. This file is a reference for people calling 
 
 - **Base URL:** `{SERVER}/api/v1` (for example `http://localhost:8000/api/v1`). Every path below is relative to it.
 - **Version:** `v1`. A breaking change would ship as `/api/v2` next to it.
-- **Outside `/api/v1`:** `GET /health` (returns `OK`, for hosting health checks), `GET /` (welcome message) and the Socket.io endpoint `/socket.io`.
+- **Outside `/api/v1`:** `GET /health` (answers `200 OK`, or `503` while the database is not connected; for hosting health checks), `GET /` (welcome message) and the Socket.io endpoint `/socket.io`.
 
 ## Conventions
 
@@ -29,7 +29,9 @@ Every response, success or error, has the same envelope:
 { "success": false, "statusCode": 404, "message": "…", "data": null, "error": null }
 ```
 
-Common status codes: `400` bad input (including a malformed id in the URL) · `401` not logged in · `403` logged in but not allowed · `404` not found · `429` rate limit hit · `500` server error · `502` the image storage service (Cloudinary) failed. Paths that do not exist answer `404`.
+Common status codes: `400` bad input (including a malformed id in the URL) · `401` not logged in · `403` logged in but not allowed · `404` not found · `413` request body too large · `429` rate limit hit · `500` server error · `502` the image storage service (Cloudinary) failed. Every error, including an unknown URL (`404`) or a malformed JSON body (`400`), uses the envelope above.
+
+In production the `error` field is always `null`: internal details such as database messages are never sent to clients. While developing (`NODE_ENV` is not `production`) it can carry the internal message to help debugging.
 
 **Rate limits** (per IP): every route 300 requests / 15 min, plus the stricter limits shown in the table for the sign-in routes.
 

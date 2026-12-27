@@ -50,20 +50,20 @@ The endpoints that take files (`POST /auth/signup`, `PATCH /users/me`, `POST /pr
 
 | Method | Path | Access | What it does |
 |---|---|---|---|
-| `POST` | `/auth/signup` | Public | Create an account. Multipart form; optional `profileImage` file. *(limit 5 / hour)* |
-| `POST` | `/auth/login` | Public | Body `{ email, password }`. On success sets the `token` cookie. *(limit 5 / 15 min)* |
+| `POST` | `/auth/signup` | Public | Create an account. Multipart form; optional `profileImage` file. The password needs 8+ characters with an upper-case letter, a lower-case letter, a number and a special character. Emails are not case-sensitive (stored in lower case); `400` if the email is already registered. *(limit 5 / hour)* |
+| `POST` | `/auth/login` | Public | Body `{ email, password }`. The email is not case-sensitive. On success sets the `token` cookie. *(limit 5 / 15 min)* |
 | `POST` | `/auth/logout` | Logged in | Ends the session. |
-| `POST` | `/auth/forgot-password` | Public | Body `{ email }`. Starts the password-reset OTP flow. *(limit 5 / 15 min)* |
+| `POST` | `/auth/forgot-password` | Public | Body `{ email }`. Starts the password-reset OTP flow: a 6-digit code is emailed (valid 5 minutes; only a fingerprint of it is stored). *(limit 5 / 15 min)* |
 | `POST` | `/auth/verify-otp` | Public | Body `{ email, otp }`. |
 | `POST` | `/auth/reset-password` | Public | Finishes the reset flow (body fields: see `resetpassword.controller.js`). |
-| `POST` | `/auth/social` | Public | Google / Facebook sign-in. Body `{ idToken }`. *(limit 15 / 15 min)* |
+| `POST` | `/auth/social` | Public | Google / Facebook sign-in. Body `{ idToken }`. `403` if the provider has not verified the email address. *(limit 15 / 15 min)* |
 
 ### Current user
 
 | Method | Path | Access | What it does |
 |---|---|---|---|
 | `GET` | `/users/me` | Logged in | The logged-in user's profile. |
-| `PATCH` | `/users/me` | Logged in | Edit your profile. Multipart form; optional `profileImage` file. Gender can be set only once. |
+| `PATCH` | `/users/me` | Logged in | Edit your profile. Multipart form; optional `profileImage` file. Gender can be set only once. `409` if the new email belongs to another account. |
 
 ### Cart
 

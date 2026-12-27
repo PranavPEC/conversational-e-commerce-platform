@@ -7,7 +7,11 @@ const userSchema = new mongoose.Schema({
   email: {
     type: String,
     required: true,
-    unique: true
+    unique: true,
+    // Stored and searched in lower case with no surrounding spaces, so "A@x.com" and "a@x.com"
+    // cannot become two different accounts.
+    lowercase: true,
+    trim: true
   },
   password: {
     type: String,

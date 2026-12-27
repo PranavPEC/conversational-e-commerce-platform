@@ -1,20 +1,21 @@
 import User from "../models/user.model.js";
-import crypto from "crypto";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
-import { areStrings } from "../utils/validations.js";
+import { areStrings, normalizeEmail } from "../utils/validations.js";
+import { generateResetToken, hashSecret, safeEqual } from "../utils/secrets.js";
 
 export const verifyOTP = async (req, res) => {
     try {
 
-        const { email, otp } = req.body;
+        const { email: rawEmail, otp } = req.body;
 
         // ── Validation ──
-        if (!email || !otp) {
+        if (!rawEmail || !otp) {
             return sendError(res, 400, "Email and OTP are required.");
         }
-        if (!areStrings(email, otp)) {
+        if (!areStrings(rawEmail, otp)) {
             return sendError(res, 400, "Invalid input.");
         }
+        const email = normalizeEmail(rawEmail);
 
         // ── Find User ──
         const user = await User.findOne({ email });
@@ -42,7 +43,8 @@ export const verifyOTP = async (req, res) => {
         }
 
         // ── Verify OTP ──
-        if (user.otp !== otp) {
+        // The database holds a fingerprint of the OTP, so fingerprint the guess and compare those.
+        if (!safeEqual(user.otp, hashSecret(otp))) {
 
             user.otpAttempts += 1;
 
@@ -72,9 +74,10 @@ export const verifyOTP = async (req, res) => {
         user.otpAttempts = 0;
 
         // Generate Temporary Reset Token
-        const resetToken = crypto.randomBytes(32).toString("hex");
+        const resetToken = generateResetToken();
 
-        user.resetToken = resetToken;
+        // Only a fingerprint is stored. The real token goes to the browser, which sends it back in reset-password.
+        user.resetToken = hashSecret(resetToken);
         user.resetTokenExpiry = new Date(Date.now() + 10 * 60 * 1000);
 
         // OTP is no longer required
@@ -91,7 +94,7 @@ export const verifyOTP = async (req, res) => {
     } catch (error) {
 
         console.error(error);
-        return sendError(res, 500, error.message, error.message);
+        return sendError(res, 500, "Internal Server Error", error.message);
 
     }
 };

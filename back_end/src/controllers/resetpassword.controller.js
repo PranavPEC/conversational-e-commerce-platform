@@ -1,6 +1,7 @@
 import bcryptjs from "bcryptjs";
 import User from "../models/user.model.js";
 import { areStrings, isValidPassword } from "../utils/validations.js";
+import { hashSecret } from "../utils/secrets.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 
 export const resetPassword = async (req, res) => {
@@ -24,7 +25,8 @@ export const resetPassword = async (req, res) => {
         }
 
         // ── Find User Using Reset Token ──
-        const user = await User.findOne({ resetToken });
+        // Look the user up by the fingerprint of the token (that is all the database holds).
+        const user = await User.findOne({ resetToken: hashSecret(resetToken) });
 
         if (!user) {
             return sendError(res, 404, "Invalid or expired reset session.");
@@ -57,7 +59,7 @@ export const resetPassword = async (req, res) => {
     } catch (error) {
 
         console.error(error);
-        return sendError(res, 500, error.message, error.message);
+        return sendError(res, 500, "Internal Server Error", error.message);
 
     }
 };

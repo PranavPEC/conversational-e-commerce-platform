@@ -5,7 +5,7 @@ import generateToken from "../config/token.js";
 import uploadOnCloudinary, { UploadError } from "../config/cloudinary.js";
 import adminAuth from "../config/firebaseAdmin.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
-import { areStrings } from "../utils/validations.js";
+import { areStrings, isValidEmail, isValidPassword, normalizeEmail } from "../utils/validations.js";
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCK_TIME = 15 * 60 * 1000; // 15 minutes
 
@@ -23,6 +23,24 @@ export const createNewUser = async (req, res) => {
         if (!areStrings(name, email, password, role)) {
             return sendError(res, 400, "Invalid input.");
         }
+
+        // ── Same rules the signup form applies, now enforced where they cannot be bypassed ──
+        name = name.trim();
+        email = normalizeEmail(email);
+        if (!name || name.length > 100) {
+            return sendError(res, 400, "Please provide a valid name.");
+        }
+        if (!isValidEmail(email)) {
+            return sendError(res, 400, "Please provide a valid email address.");
+        }
+        const passwordError = isValidPassword(password);
+        if (passwordError) {
+            return sendError(res, 400, passwordError);
+        }
+        if (!["user", "seller", "admin"].includes(role)) {
+            return sendError(res, 400, "Invalid role.");
+        }
+
         let existUser = await User.findOne({ email });
         if (existUser) {
             return sendError(res, 400, "User Already Exists. Login In");
@@ -63,6 +81,10 @@ export const createNewUser = async (req, res) => {
         if (error instanceof UploadError) {
             return sendError(res, 502, error.message);
         }
+        // Two signups with the same email at the same instant: the database's unique index let only one in.
+        if (error?.code === 11000) {
+            return sendError(res, 400, "User Already Exists. Login In");
+        }
         console.error(error);
         return sendError(res, 500, "Internal Server Error", error.message);
     }
@@ -77,21 +99,34 @@ export const socialAuth = async (req, res) => {
 
         // Verify the ID token using Firebase Admin SDK
         const decoded = await adminAuth.verifyIdToken(idToken);
-        const { email, name, picture, firebase } = decoded;
+        const { email: tokenEmail, name, picture, firebase, email_verified } = decoded;
         const provider = firebase.sign_in_provider === "facebook.com" ? "facebook" : "google"; // e.g., "google" or "facebook"
         // Check if the user already exists in your database
-        if(!email){
+        if(!tokenEmail){
             return sendError(res, 400, "Email not found in the token. Cannot proceed with authentication.");
         }
+        // We sign people in BY EMAIL. That is only safe if the provider has confirmed the person really owns
+        // that address; otherwise someone could register a provider account with a victim's email and walk
+        // into the victim's ShopAI account.
+        if (email_verified !== true) {
+            return sendError(res, 403, "Your email address is not verified with the sign-in provider. Please verify it there and try again.");
+        }
+        const email = normalizeEmail(tokenEmail);
         let user = await User.findOne({ email });
         if (!user) {
-            // If the user doesn't exist, create a new user
-            user = await User.create({
-                name,
-                email,
-                provider: provider,
-                profileImage: picture
-            });
+            try {
+                // Some providers send no display name, and the account needs one.
+                user = await User.create({
+                    name: name || email.split("@")[0],
+                    email,
+                    provider: provider,
+                    profileImage: picture
+                });
+            } catch (createError) {
+                // Two sign-ins at the same moment: the other one created the account first.
+                if (createError?.code !== 11000) throw createError;
+                user = await User.findOne({ email });
+            }
         }
 
         // Generate a token for the user (you can use JWT or any other method)
@@ -135,9 +170,24 @@ export const updateUser = async (req, res) => {
             return sendError(res, 400, "Gender can only be set once and cannot be changed.");
         }
 
+        // ── Email: same rules as signup, and it must not belong to somebody else ──
+        let newEmail;
+        if (email !== undefined) {
+            if (!areStrings(email)) {
+                return sendError(res, 400, "Invalid input.");
+            }
+            newEmail = normalizeEmail(email);
+            if (!isValidEmail(newEmail)) {
+                return sendError(res, 400, "Please provide a valid email address.");
+            }
+            if (newEmail !== user.email && await User.exists({ email: newEmail, _id: { $ne: user._id } })) {
+                return sendError(res, 409, "This email is already in use.");
+            }
+        }
+
         // ── Apply all updatable fields ──
         if (name !== undefined) user.name = name;
-        if (email !== undefined) user.email = email;
+        if (newEmail !== undefined) user.email = newEmail;
         if (phone !== undefined) user.phone = phone;
         if (dateOfBirth !== undefined) user.dateOfBirth = dateOfBirth;
 
@@ -159,6 +209,10 @@ export const updateUser = async (req, res) => {
         if (error instanceof UploadError) {
             return sendError(res, 502, error.message);
         }
+        // Someone else took the address between our check and the save.
+        if (error?.code === 11000) {
+            return sendError(res, 409, "This email is already in use.");
+        }
         console.error(error);
         return sendError(res, 500, "Internal Server Error", error.message);
     }
@@ -174,6 +228,7 @@ export const login = async (req, res) => {
         if (!areStrings(email, password)) {
             return sendError(res, 400, "Invalid input.");
         }
+        email = normalizeEmail(email);
         let existUser = await User.findOne({ email });
         if (!existUser) {
             return sendError(res, 404, "User Not Found.");

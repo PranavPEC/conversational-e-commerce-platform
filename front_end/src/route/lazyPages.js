@@ -11,6 +11,7 @@ export const SignUp = lazyWithPreload(() => import('../pages/signup/SignUp.jsx')
 export const Login = lazyWithPreload(() => import('../pages/login/Login.jsx'))
 export const ForgotPassword = lazyWithPreload(() => import('../pages/forgot_password/ForgotPassword.jsx'))
 export const VerifyOTP = lazyWithPreload(() => import('../pages/forgot_password/VerifyOTP.jsx'))
+export const VerifyEmail = lazyWithPreload(() => import('../pages/signup/VerifyEmail.jsx'))
 export const ResetPassword = lazyWithPreload(() => import('../pages/forgot_password/ResetPassword.jsx'))
 export const Terms = lazyWithPreload(() => import('../pages/legal/Terms.jsx'))
 export const PrivacyPolicy = lazyWithPreload(() => import('../pages/legal/PrivacyPolicy.jsx'))
@@ -50,6 +51,7 @@ const PAGES_BY_PATH = new Map([
     [navigationStrings.SIGNUP, SignUp],
     [navigationStrings.FORGOT_PASSWORD, ForgotPassword],
     [navigationStrings.VERIFY_OTP, VerifyOTP],
+    [navigationStrings.VERIFY_EMAIL, VerifyEmail],
     [navigationStrings.RESET_PASSWORD, ResetPassword],
     [navigationStrings.PRODUCTS, ProductListing],
     [navigationStrings.CART, Cart],

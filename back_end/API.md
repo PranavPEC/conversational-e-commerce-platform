@@ -18,6 +18,8 @@ The REST API of the ShopAI backend. This file is a reference for people calling 
 
 Log in with `POST /auth/login`. The server answers with an `httpOnly` cookie named `token`. Browsers must send it back, so the frontend calls the API with `withCredentials: true` and the server allows only `CLIENT_URL` as the origin. A missing, invalid or expired cookie gives `401`.
 
+**Email verification.** A new account cannot log in until its email address is confirmed. Signup emails a 6-digit code (valid 10 minutes, 5 attempts); `POST /auth/verify-email` needs that code *and* the password chosen at signup, and logs the person in. Someone who only knows an address, or only has the code, cannot complete a signup. If a stranger registered an address first, the real owner takes it over with Forgot Password (which needs the mailbox), or by signing in with Google or Facebook (the provider has verified the address, so the stranger's password is removed). Accounts created before verification existed are trusted and log in as before.
+
 The **Access** column below means: **Public** = no login · **Logged in** = any valid user · **Seller or admin** = an approved seller, or an admin · **Admin** = admin only.
 
 ## Responses
@@ -50,9 +52,11 @@ The endpoints that take files (`POST /auth/signup`, `PATCH /users/me`, `POST /pr
 
 | Method | Path | Access | What it does |
 |---|---|---|---|
-| `POST` | `/auth/signup` | Public | Create an account. Multipart form; optional `profileImage` file. The password needs 8+ characters with an upper-case letter, a lower-case letter, a number and a special character. Emails are not case-sensitive (stored in lower case); `400` if the email is already registered. *(limit 5 / hour)* |
-| `POST` | `/auth/login` | Public | Body `{ email, password }`. The email is not case-sensitive. On success sets the `token` cookie. *(limit 5 / 15 min)* |
+| `POST` | `/auth/signup` | Public | Create an account. Multipart form; optional `profileImage` file. **Does not log in:** a 6-digit code is emailed, and the account cannot log in until it is confirmed with `POST /auth/verify-email`. The password needs 8+ characters with an upper-case letter, a lower-case letter, a number and a special character. Emails are not case-sensitive (stored in lower case); `400` if the email is already registered. *(limit 5 / hour)* |
+| `POST` | `/auth/login` | Public | Body `{ email, password }`. The email is not case-sensitive. On success sets the `token` cookie. `403` with `data.emailNotVerified: true` if the address has not been verified yet (a new code is emailed). *(limit 5 / 15 min)* |
 | `POST` | `/auth/logout` | Logged in | Ends the session. |
+| `POST` | `/auth/verify-email` | Public | Body `{ email, password, otp }`. Confirms the address with the emailed 6-digit code AND the password chosen at signup, then logs in (sets the `token` cookie). Every kind of wrong detail gets the same answer. *(limit 10 / 15 min)* |
+| `POST` | `/auth/resend-verification` | Public | Body `{ email, password }`. Emails a new code (at most one per minute). Answers the same whether or not the details match, so it cannot be used to look up addresses. *(limit 10 / 15 min)* |
 | `POST` | `/auth/forgot-password` | Public | Body `{ email }`. Starts the password-reset OTP flow: a 6-digit code is emailed (valid 5 minutes; only a fingerprint of it is stored). *(limit 5 / 15 min)* |
 | `POST` | `/auth/verify-otp` | Public | Body `{ email, otp }`. |
 | `POST` | `/auth/reset-password` | Public | Finishes the reset flow (body fields: see `resetpassword.controller.js`). |

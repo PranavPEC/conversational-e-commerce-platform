@@ -46,6 +46,19 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: false
   },
+  // ── Email ownership ──
+  // false     = signed up with this address but has not proved it is theirs: cannot log in yet.
+  // true      = proved (the emailed code, a password reset, or a verified Google/Facebook sign-in).
+  // undefined = account created before email verification existed: trusted, exactly as before.
+  emailVerified: {
+    type: Boolean
+  },
+  // The verification code (stored only as a fingerprint). Hidden from normal queries so it can never
+  // leak into an API response; code that needs it asks with .select("+emailVerifyOtp ...").
+  emailVerifyOtp: { type: String, select: false },
+  emailVerifyExpiry: { type: Date, select: false },
+  emailVerifyAttempts: { type: Number, default: 0, select: false },
+  emailVerifySentAt: { type: Date, select: false },
   otp: {
     type: String,
     required: false

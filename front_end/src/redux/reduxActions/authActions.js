@@ -1,7 +1,7 @@
 // src/redux/reduxActions/authActions.js
 
 import axios from "axios";
-import { GET_USER_DATA_URL, LOGIN_URL, LOGOUT_URL, SIGNUP_URL, FORGOT_PASSWORD_URL, VERIFY_OTP_URL, RESET_PASSWORD_URL, UPDATE_USER_URL, SOCIAL_AUTH_URL } from "../../config/urls";
+import { GET_USER_DATA_URL, LOGIN_URL, LOGOUT_URL, SIGNUP_URL, FORGOT_PASSWORD_URL, VERIFY_OTP_URL, RESET_PASSWORD_URL, UPDATE_USER_URL, SOCIAL_AUTH_URL, VERIFY_EMAIL_URL, RESEND_VERIFICATION_URL } from "../../config/urls";
 import { buildFormData } from "../../utils/CommonFunctions.js";
 // add SOCIAL_AUTH_URL to your existing import from "../../config/urls"
 import store from "../reduxStore";
@@ -72,7 +72,9 @@ export const loginUser = async ({ email, password }) => {
 };
 
 export const signupUser = async (formData) => {
-  await axios.post(
+  // The server creates the account but does NOT log the person in: it emails a 6-digit code first
+  // (see VerifyEmail.jsx). So there is no user to fetch yet.
+  const { data } = await axios.post(
     SIGNUP_URL,
     formData,
     {
@@ -80,8 +82,30 @@ export const signupUser = async (formData) => {
       headers: { 'Content-Type': 'multipart/form-data' }
     }
   );
+  return data;
+};
+
+// ── Email verification ──
+// Confirms the emailed code (together with the password chosen at signup). On success the server logs the
+// person in, so we load the user and hand back the role (sellers continue to the KYC page).
+export const verifyEmail = async ({ email, password, otp }) => {
+  const { data } = await axios.post(
+    VERIFY_EMAIL_URL,
+    { email, password, otp },
+    { withCredentials: true }
+  );
   await fetchUserData()
-  return true;
+  return { message: data.message, user: data.data.user };
+};
+
+// Asks for a new code (the server allows one per minute).
+export const resendVerification = async ({ email, password }) => {
+  const { data } = await axios.post(
+    RESEND_VERIFICATION_URL,
+    { email, password },
+    { withCredentials: true }
+  );
+  return data;
 };
 // ── Forgot Password ──
 export const forgotPassword = async ({ email }) => {

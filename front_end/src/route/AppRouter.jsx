@@ -12,6 +12,7 @@ import {
     Login,
     ForgotPassword,
     VerifyOTP,
+    VerifyEmail,
     ResetPassword,
     Terms,
     PrivacyPolicy,
@@ -40,6 +41,7 @@ const APP_ROUTES = [
     { path: navigationStrings.LOGIN, element: <Login /> },
     { path: navigationStrings.FORGOT_PASSWORD, element: <ForgotPassword /> },
     { path: navigationStrings.VERIFY_OTP, element: <VerifyOTP /> },
+    { path: navigationStrings.VERIFY_EMAIL, element: <VerifyEmail /> },
     { path: navigationStrings.RESET_PASSWORD, element: <ResetPassword /> },
     { path: navigationStrings.PRODUCTS, element: <ProductListing /> },
     { path: navigationStrings.PRODUCT_DETAIL, element: <ProductDetail /> },
@@ -76,6 +78,7 @@ const HIDE_NAVBAR_PATHS = [
     navigationStrings.SIGNUP,
     navigationStrings.FORGOT_PASSWORD,
     navigationStrings.VERIFY_OTP,
+    navigationStrings.VERIFY_EMAIL,
     navigationStrings.RESET_PASSWORD,
 ]
 

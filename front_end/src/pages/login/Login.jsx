@@ -4,6 +4,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import { Lock } from 'lucide-react'
 import { loginUser } from '../../redux/reduxActions/authActions.js'
 import useToast from '../../utils/useToast.js'
+import { setPendingPassword } from '../../utils/pendingVerification.js'
 import { googleLogin, facebookLogin } from '../../redux/reduxActions/authActions.js'
 // (add googleLogin to your existing import from authActions)
 
@@ -48,6 +49,14 @@ function Login() {
             await loginUser({ email, password });
             navigate(navigationStrings.HOME)
         } catch (error) {
+            if (error.response?.data?.data?.emailNotVerified) {
+                // Right password, but the address was never confirmed: the server emailed a code.
+                setPendingPassword(password)
+                navigate(navigationStrings.VERIFY_EMAIL, {
+                    state: { email, notice: error.response.data.message }
+                })
+                return
+            }
             if (error.response) {
                 showToast(error.response.data.message)
             } else {

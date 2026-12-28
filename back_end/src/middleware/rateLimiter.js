@@ -50,3 +50,14 @@ export const socialAuthLimiter = rateLimit({
         sendError(res, 429, 'Too many sign-in attempts. Please try again later.');
     },
 });
+
+// Verifying an email address and asking for a new code (both also check the password).
+export const emailVerificationLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 10, // Limit each IP to 10 requests per `window`
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+        sendError(res, 429, "Too many verification attempts. Please try again after 15 minutes.");
+    },
+});

@@ -4,6 +4,7 @@ export default {
     SIGNUP: "/signup",
     FORGOT_PASSWORD: "/forgot-password",
     VERIFY_OTP: "/verify-otp",
+    VERIFY_EMAIL: "/verify-email",
     RESET_PASSWORD: "/reset-password", 
     PRODUCTS: "/products",
     HOME: "/",

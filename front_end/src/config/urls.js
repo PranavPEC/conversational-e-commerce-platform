@@ -26,6 +26,8 @@ export const RESET_PASSWORD_URL = API_URL + "/auth/reset-password";
 // "me" = the logged-in user, so no id is needed (GET_USER_DATA_URL and this one are the same address; GET reads, PATCH edits)
 export const UPDATE_USER_URL = API_URL + "/users/me"
 export const SOCIAL_AUTH_URL = API_URL + "/auth/social"
+export const VERIFY_EMAIL_URL = API_URL + "/auth/verify-email"
+export const RESEND_VERIFICATION_URL = API_URL + "/auth/resend-verification"
 
 // ── Products ──
 // Third argument is optional pagination/sorting: { page, limit, sort }

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation, Trans } from 'react-i18next'
 import {  signupUser, googleLogin, facebookLogin } from '../../redux/reduxActions/authActions.js'
 import useToast from '../../utils/useToast.js'
+import { setPendingPassword } from '../../utils/pendingVerification.js'
 
 // ── Validations ──
 import {
@@ -82,11 +83,14 @@ function SignUp() {
             }
             setLoading(true);
             try {
-                await signupUser(formData);
-                navigate(role === 'seller'
-                    ? navigationStrings.SELLER_KYC_DOCUMENTS
-                    : navigationStrings.HOME
-                )
+                const result = await signupUser(formData);
+                // The account is not logged in yet: a code was emailed. Hold the password in memory for the
+                // verification page, then go there (sellers continue to KYC once they are verified and logged in).
+                setPendingPassword(password)
+                navigate(navigationStrings.VERIFY_EMAIL, {
+                    state: { email: result?.data?.email ?? email },
+                    replace: true
+                })
             }
             catch (error) {
                 if (error.response) {

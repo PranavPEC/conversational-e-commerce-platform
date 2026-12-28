@@ -1,13 +1,14 @@
 ﻿import express from "express";
 import User from "../models/user.model.js";
 import bcryptjs from "bcryptjs";
-import generateToken from "../config/token.js";
 import uploadOnCloudinary, { UploadError } from "../config/cloudinary.js";
 import adminAuth from "../config/firebaseAdmin.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { areStrings, isValidEmail, isValidPassword, normalizeEmail } from "../utils/validations.js";
-const MAX_LOGIN_ATTEMPTS = 5;
-const LOCK_TIME = 15 * 60 * 1000; // 15 minutes
+import { checkPassword } from "../utils/passwordCheck.js";
+import { setAuthCookie } from "../utils/authCookie.js";
+import { sendVerificationEmail } from "../utils/sendEmail.js";
+import { clearVerificationCode, issueVerificationCode, newVerificationCode, secondsUntilResend, VERIFY_SELECT } from "../utils/emailVerification.js";
 
 
 export const home = (req, res) => {
@@ -43,6 +44,11 @@ export const createNewUser = async (req, res) => {
 
         let existUser = await User.findOne({ email });
         if (existUser) {
+            if (existUser.emailVerified === false) {
+                // Someone signed up with this address but never confirmed it. We cannot tell whether that was
+                // the owner, so we do not hand the address over: the real owner proves it with Forgot Password.
+                return sendError(res, 400, "This email was already used to sign up but has not been verified. Log in to get a new verification code, or use Forgot Password to set your own password.");
+            }
             return sendError(res, 400, "User Already Exists. Login In");
         }
         let profileImage;
@@ -55,27 +61,29 @@ export const createNewUser = async (req, res) => {
         const sellerStatus = role === 'seller' ? 'pending' : 'not_applicable';
         const hashpassword = await bcryptjs.hash(password, 10);
 
+        // The account exists but is NOT logged in and cannot log in: first the owner of the address must prove it
+        // with the 6-digit code we email (together with the password they just chose).
+        const { otp, fields } = newVerificationCode();
         const newUser = await User.create({
             name,
             email,
             password: hashpassword,
             profileImage,
             role,
-            sellerStatus
+            sellerStatus,
+            emailVerified: false,
+            ...fields
         });
         try {
-            let token = generateToken(newUser._id);
-            res.cookie("token", token, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV == "production",
-                sameSite: "lax",
-                maxAge: 2 * 24 * 60 * 60 * 1000
-            });
+            await sendVerificationEmail(email, otp);
         }
-        catch (error) {
-            console.log("Error : ", error);
+        catch (mailError) {
+            // No email, no way to verify: do not leave an account stuck in limbo.
+            console.error("Verification email failed:", mailError.message);
+            await User.deleteOne({ _id: newUser._id });
+            return sendError(res, 502, "We could not send the verification email. Please check the address and try again.");
         }
-        return sendSuccess(res, 201, "User Created Successfully");
+        return sendSuccess(res, 201, "Account created. We sent a 6-digit verification code to your email.", { email, verificationRequired: true });
     }
     catch (error) {
         if (error instanceof UploadError) {
@@ -120,7 +128,8 @@ export const socialAuth = async (req, res) => {
                     name: name || email.split("@")[0],
                     email,
                     provider: provider,
-                    profileImage: picture
+                    profileImage: picture,
+                    emailVerified: true   // the provider has confirmed the address (checked above)
                 });
             } catch (createError) {
                 // Two sign-ins at the same moment: the other one created the account first.
@@ -129,16 +138,18 @@ export const socialAuth = async (req, res) => {
             }
         }
 
-        // Generate a token for the user (you can use JWT or any other method)
-        const token = generateToken(user._id);
+        // Somebody signed up here with this address and a password but never proved the address is theirs.
+        // The provider has now proved it for the person signing in, so THEY are the owner, and the password
+        // set by the unproven party must not survive.
+        if (user.emailVerified === false) {
+            user.emailVerified = true;
+            user.provider = provider;
+            user.password = undefined;
+            clearVerificationCode(user);
+            await user.save();
+        }
 
-        // Set the token in a cookie or return it in the response
-        res.cookie("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 2 * 24 * 60 * 60 * 1000 // 2 days
-        });
+        setAuthCookie(res, user._id);
 
         return sendSuccess(res, 200, "Signed in successfully");
     } catch (error) {
@@ -229,7 +240,7 @@ export const login = async (req, res) => {
             return sendError(res, 400, "Invalid input.");
         }
         email = normalizeEmail(email);
-        let existUser = await User.findOne({ email });
+        let existUser = await User.findOne({ email }).select(VERIFY_SELECT);
         if (!existUser) {
             return sendError(res, 404, "User Not Found.");
         }
@@ -238,39 +249,23 @@ export const login = async (req, res) => {
             return sendError(res, 400, `This account uses ${providerLabel}. Please log in with ${providerLabel}.`);
         }
 
-        if(existUser.lockUntil && existUser.lockUntil > Date.now()) {
-            const minutesLeft = Math.ceil((existUser.lockUntil - Date.now()) / (60 * 1000));
-            return sendError(res, 429, `Too many login attempts. Please try again after ${minutesLeft} minutes.`);
+        // Lock check, password check and the attempt counter (shared with the verification endpoints).
+        const passwordProblem = await checkPassword(existUser, password);
+        if (passwordProblem) {
+            return sendError(res, passwordProblem.status, passwordProblem.message);
         }
 
-        let match = await bcryptjs.compare(password, existUser.password);
-        if (!match) {
-            existUser.loginAttempts = (existUser.loginAttempts || 0) + 1;
-            if (existUser.loginAttempts >= MAX_LOGIN_ATTEMPTS) {
-                existUser.lockUntil = Date.now() + LOCK_TIME;
-                existUser.loginAttempts = 0; // Reset attempts after locking
-                await existUser.save();
-                return sendError(res, 429, `Too many login attempts. Please try again after 15 minutes.`);
+        // Right password, but the address was never confirmed: this is the person who signed up, so send a
+        // fresh code (unless one was just sent) and tell the frontend to show the verification screen.
+        if (existUser.emailVerified === false) {
+            if (secondsUntilResend(existUser) === 0) {
+                try { await issueVerificationCode(existUser); }
+                catch (mailError) { console.error("Verification email failed:", mailError.message); }
             }
-            await existUser.save();
-            const attemptsLeft = MAX_LOGIN_ATTEMPTS - existUser.loginAttempts;
-            return sendError(res,400,`Invalid Password . ${attemptsLeft} attempts left before account lock.`);
+            return sendError(res, 403, "Please verify your email address first. We sent a verification code to your email.", null, { emailNotVerified: true, email: existUser.email });
         }
-        existUser.loginAttempts = 0;
-        existUser.lockUntil = undefined;
-        await existUser.save(); 
-        try {
-            let token = generateToken(existUser._id);
-            res.cookie("token", token, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV == "production",
-                sameSite: "lax",
-                maxAge: 2 * 24 * 60 * 60 * 1000
-            });
-        }
-        catch (error) {
-            console.log("Error : ", error);
-        }
+
+        setAuthCookie(res, existUser._id);
         return sendSuccess(res, 200, "User Logged In Successfully.", {
             user: {
                 _id: existUser._id,

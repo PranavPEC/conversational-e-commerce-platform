@@ -14,5 +14,7 @@
     "processing": "Processing...",
     "pay": "Pay",
     "continue_to_payment": "Continue to payment",
-    "razorpay_secure": "Secured by Razorpay · 100% safe & encrypted"
+    "razorpay_secure": "Secured by Razorpay · 100% safe & encrypted",
+    "payment_unavailable": "The payment window could not load. Turn off any ad blocker, check your connection and refresh the page. You have not been charged.",
+    "payment_unconfirmed": "We could not confirm your payment. Do not pay again. Check My Orders in a few minutes, and if it is not shown as paid, contact support with payment ID {{paymentId}}."
 }

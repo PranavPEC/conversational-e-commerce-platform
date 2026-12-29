@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import {useTranslation} from "react-i18next"
 import { X, ArrowRight, Loader, AlertCircle } from 'lucide-react'
@@ -22,6 +22,10 @@ function CheckoutModal({ onClose }) {
     const [selectedAddressId, setSelectedAddressId] = useState(null)
     const [couponRemovedNotice, setCouponRemovedNotice] = useState(null)
     const [checkoutReady, setCheckoutReady] = useState(false)
+    const [sdkMissing, setSdkMissing] = useState(false)
+    const [unconfirmedPaymentId, setUnconfirmedPaymentId] = useState(null)
+    // True once Razorpay reports a payment. From then on the held stock must never be released.
+    const paymentStartedRef = useRef(false)
     const { addresses, addressesLoading, addressesError } = useSelector(state => state.address)
 
     // New state keys from orderReducers — orderLoading/orderError instead of loading/error
@@ -30,13 +34,18 @@ function CheckoutModal({ onClose }) {
 
     const handleClose = () => {
         // Left before paying (for example at the coupon notice): free the held stock
-        if (pendingOrder && !paymentSuccess) releaseCheckout(pendingOrder.razorpayOrderId)
+        if (pendingOrder && !paymentSuccess && !paymentStartedRef.current) releaseCheckout(pendingOrder.razorpayOrderId)
         resetOrder()   // plain call — no dispatch()
         onClose()
     }
 
     const handleProceedToPayment = async () => {
         if (!selectedAddressId) return
+        // Razorpay's script can be blocked (ad blocker, bad network). Stop before any stock is reserved.
+        if (!window.Razorpay) {
+            setSdkMissing(true)
+            return
+        }
         try {
             const result = await createRazorpayOrder({ addressId: selectedAddressId })
             if (result?.couponRemoved) {
@@ -71,8 +80,7 @@ function CheckoutModal({ onClose }) {
     useEffect(() => {
         if (!pendingOrder || !checkoutReady) return
 
-        // Once the buyer has paid, closing the Razorpay window must not release the stock
-        let paymentStarted = false
+        paymentStartedRef.current = false
 
         const options = {
             key: pendingOrder.keyId,
@@ -83,14 +91,15 @@ function CheckoutModal({ onClose }) {
             order_id: pendingOrder.razorpayOrderId,
 
             handler: function (response) {
-                paymentStarted = true
+                paymentStartedRef.current = true
                 verifyRazorpayPayment({
                     razorpay_order_id: response.razorpay_order_id,
                     razorpay_payment_id: response.razorpay_payment_id,
                     razorpay_signature: response.razorpay_signature,
                     orderId: pendingOrder.orderId
                 }).catch(() => {
-                    // Intentionally ignored here — orderError is already rendered in this modal.
+                    // The buyer may already be charged, so warn them not to pay a second time
+                    setUnconfirmedPaymentId(response.razorpay_payment_id)
                 })
             },
 
@@ -99,7 +108,7 @@ function CheckoutModal({ onClose }) {
             modal: {
                 ondismiss: () => {
                     // Closed without paying: give the held stock back right away
-                    if (!paymentStarted) releaseCheckout(pendingOrder.razorpayOrderId)
+                    if (!paymentStartedRef.current) releaseCheckout(pendingOrder.razorpayOrderId)
                     resetOrder()   // plain call
                 }
             }
@@ -148,7 +157,19 @@ function CheckoutModal({ onClose }) {
                         error={addressesError}
                     />
 
-                    {orderError && (
+                    {sdkMissing && (
+                        <div role='alert' className='flex items-center gap-2 bg-red-500 bg-opacity-10 border border-red-500 border-opacity-30 rounded-xl px-4 py-3'>
+                            <AlertCircle size={15} className='text-red-400 flex-shrink-0' />
+                            <p className='text-white text-sm'>{t('payment_unavailable')}</p>
+                        </div>
+                    )}
+                    {unconfirmedPaymentId && (
+                        <div role='alert' className='flex items-center gap-2 bg-red-500 bg-opacity-10 border border-red-500 border-opacity-30 rounded-xl px-4 py-3'>
+                            <AlertCircle size={15} className='text-red-400 flex-shrink-0' />
+                            <p className='text-white text-sm break-all'>{t('payment_unconfirmed', { paymentId: unconfirmedPaymentId })}</p>
+                        </div>
+                    )}
+                    {orderError && !unconfirmedPaymentId && (
                         <div className='flex items-center gap-2 bg-red-500 bg-opacity-10 border border-red-500 border-opacity-30 rounded-xl px-4 py-3'>
                             <AlertCircle size={15} className='text-red-400 flex-shrink-0' />
                             <p className='text-white text-sm'>{orderError}</p>
@@ -166,7 +187,7 @@ function CheckoutModal({ onClose }) {
 
                     <button
                         onClick={handleProceedToPayment}
-                        disabled={orderLoading || !selectedAddressId || !!couponRemovedNotice}
+                        disabled={orderLoading || !selectedAddressId || !!couponRemovedNotice || !!unconfirmedPaymentId}
                         className='w-full h-12 bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-zinc-950 font-semibold rounded-xl text-sm flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer'
                     >
                         {orderLoading ? (

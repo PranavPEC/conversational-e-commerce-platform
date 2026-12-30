@@ -12,6 +12,7 @@ import { rejectOperatorKeys } from "./src/middleware/rejectOperatorKeys.js";
 import { notFound, errorHandler } from "./src/middleware/errorHandlers.js";
 import { initSocket, getIO } from "./src/socket/socketServer.js";
 import { releaseExpiredReservations } from "./src/utils/inventory.js";
+import { retryFailedRefunds } from "./src/utils/refund.js";
 import helmet from "helmet";
 import { razorpayWebhook } from "./src/controllers/webhook.controller.js";
 import cors from "cors";
@@ -79,6 +80,7 @@ const start = async () => {
         // Every minute, give back stock held by checkouts that were never paid.
         // Safe if it overlaps with a payment: each order is flipped atomically.
         sweeper = setInterval(() => {
+            retryFailedRefunds().catch((error) => console.error("Refund retry failed:", error.message));
             releaseExpiredReservations().catch((error) =>
                 console.error("Reservation sweep failed:", error.message)
             );

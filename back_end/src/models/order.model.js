@@ -108,6 +108,13 @@ const orderSchema = new mongoose.Schema({
     paymentClaimedAt: { type: Date },
     paymentConfirmedAt: { type: Date },
 
+    // Money going back to the buyer (empty until a refund is attempted)
+    refundStatus: { type: String, enum: ["processing", "pending", "processed", "failed"] },
+    refundId: { type: String },
+    refundAmount: { type: Number },
+    refundStartedAt: { type: Date },
+    refundAttempts: { type: Number, default: 0 },
+
     // Payment was taken but the goods were no longer available: needs a refund
     needsRefund: { type: Boolean, default: false },
 

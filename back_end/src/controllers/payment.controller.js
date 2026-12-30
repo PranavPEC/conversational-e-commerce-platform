@@ -2,11 +2,10 @@ import Razorpay from "razorpay";
 import crypto from "crypto";
 import Cart from "../models/user.cart.js";
 import Order from "../models/order.model.js";
-import Coupon from "../models/coupon.model.js";
 import { calculateCartPricing } from "../utils/cartPricing.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import Address from "../models/address.model.js";
-import { emitOrderCreated } from "../socket/emitters.js";
+import { confirmCheckout } from "../utils/confirmPayment.js";
 import {
     RESERVATION_MINUTES,
     reserveStock,
@@ -262,107 +261,19 @@ export const verifyPayment = async (req, res) => {
             return sendError(res, 400, "Payment verification failed.");
         }
 
-        // pending -> paid, exactly once. A repeat call finds nothing left to flip.
-        const flip = await Order.updateMany(
-            { razorpayOrderId: razorpay_order_id, user: req.userId, paymentStatus: "pending" },
-            { $set: { paymentStatus: "paid", razorpayPaymentId: razorpay_payment_id } }
-        );
+        // Shared with the Razorpay webhook, so a payment is only ever processed once
+        const { outcome, orders } = await confirmCheckout(razorpay_order_id, razorpay_payment_id);
 
-        let orders = await Order.find({
-            razorpayOrderId: razorpay_order_id,
-            user: req.userId,
-        }).populate("products.product");
-
-        // Late payment: our hold ran out and the stock was released before the
-        // payment was confirmed. Try to take the stock again.
-        const expiredOrders = orders.filter((o) => o.paymentStatus === "expired");
-        let recovered = false;
-
-        if (expiredOrders.length > 0) {
-            const lines = expiredOrders.flatMap((o) =>
-                o.products
-                    .filter((p) => p.product)
-                    .map((p) => ({ productId: p.product._id, quantity: p.quantity }))
-            );
-            const expiredIds = expiredOrders.map((o) => o._id);
-            const reservation = await reserveStock(lines);
-
-            if (reservation.ok) {
-                await Order.updateMany(
-                    { _id: { $in: expiredIds }, paymentStatus: "expired" },
-                    { $set: { paymentStatus: "paid", razorpayPaymentId: razorpay_payment_id, stockReserved: true } }
-                );
-                recovered = true;
-            } else {
-                // Money was taken but the goods are gone. Record it so it can be
-                // refunded instead of being lost silently.
-                await Order.updateMany(
-                    { _id: { $in: expiredIds }, paymentStatus: "expired" },
-                    {
-                        $set: {
-                            paymentStatus: "paid",
-                            razorpayPaymentId: razorpay_payment_id,
-                            status: "cancelled",
-                            needsRefund: true,
-                        },
-                    }
-                );
-                return sendError(
-                    res,
-                    409,
-                    "Your payment was received, but an item sold out while you were paying. The order has been cancelled and you will be refunded."
-                );
-            }
-
-            orders = await Order.find({
-                razorpayOrderId: razorpay_order_id,
-                user: req.userId,
-            }).populate("products.product");
+        if (outcome === "needs_refund") {
+            return sendError(res, 409, "Your payment was received, but an item sold out while you were paying. The order has been cancelled and you will be refunded.");
         }
-
-        if (orders.some((o) => o.needsRefund)) {
-            return sendError(
-                res,
-                409,
-                "Your payment was received, but an item sold out while you were paying. The order has been cancelled and you will be refunded."
-            );
+        if (outcome === "confirmed" || outcome === "already") {
+            return sendSuccess(res, 200, "Payment Verified. Order Placed Successfully.", { orders });
         }
-
-        const firstConfirmation = flip.modifiedCount > 0 || recovered;
-
-        if (!firstConfirmation) {
-            // A repeat of an already-confirmed payment: succeed again, repeat nothing
-            if (orders.length > 0 && orders.every((o) => o.paymentStatus === "paid")) {
-                return sendSuccess(res, 200, "Payment Verified. Order Placed Successfully.", { orders });
-            }
-            return sendError(res, 400, "This payment could not be confirmed.");
+        if (outcome === "busy") {
+            return sendError(res, 409, "Your payment is still being confirmed. Check My Orders in a few minutes.");
         }
-
-        // ── First confirmation only: side effects run exactly once ──
-        // Stock was already taken when the checkout started, so nothing to decrement.
-
-        // Count the coupon once per checkout
-        const couponIds = [...new Set(
-            orders
-                .map((order) => order.couponId?.toString())
-                .filter(Boolean)
-        )];
-        for (const couponId of couponIds) {
-            await Coupon.findByIdAndUpdate(couponId, { $inc: { usedCount: 1 } });
-        }
-
-        // Clear the cart
-        const cart = await Cart.findOne({ user: req.userId });
-        if (cart) {
-            cart.products = [];
-            cart.appliedCoupon = null;
-            await cart.save();
-        }
-
-        // Payment confirmed: only now should sellers hear about the new orders
-        orders.forEach((order) => emitOrderCreated(order));
-
-        return sendSuccess(res, 200, "Payment Verified. Order Placed Successfully.", { orders });
+        return sendError(res, 400, "This payment could not be confirmed.");
 
     } catch (error) {
         console.log("PAYMENT ERROR:", error)

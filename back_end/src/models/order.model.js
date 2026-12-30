@@ -104,6 +104,10 @@ const orderSchema = new mongoose.Schema({
     // When an unpaid checkout stops holding stock
     reservationExpiresAt: { type: Date },
 
+    // Stop /verify and the webhook from processing one payment twice (set on the checkout's first order)
+    paymentClaimedAt: { type: Date },
+    paymentConfirmedAt: { type: Date },
+
     // Payment was taken but the goods were no longer available: needs a refund
     needsRefund: { type: Boolean, default: false },
 

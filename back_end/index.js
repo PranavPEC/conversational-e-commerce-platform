@@ -13,6 +13,7 @@ import { notFound, errorHandler } from "./src/middleware/errorHandlers.js";
 import { initSocket, getIO } from "./src/socket/socketServer.js";
 import { releaseExpiredReservations } from "./src/utils/inventory.js";
 import helmet from "helmet";
+import { razorpayWebhook } from "./src/controllers/webhook.controller.js";
 import cors from "cors";
 
 const app = express();
@@ -26,6 +27,9 @@ app.use(cors({
     // needs Content-Disposition so the saved file gets the invoice number as its name.
     exposedHeaders: ["Content-Disposition"]
 }));
+// Razorpay's webhook must come BEFORE express.json(): its signature is computed over the raw
+// bytes. It is also outside the rate limiter, so Razorpay's retries are never refused.
+app.post(`${API_BASE}/payments/webhook`, express.raw({ type: "application/json" }), razorpayWebhook);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(globalLimiter);

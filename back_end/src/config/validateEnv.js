@@ -58,6 +58,12 @@ export const checkEnv = (env) => {
         problems.push("FIREBASE_PRIVATE_KEY does not look like a private key (it should contain -----BEGIN PRIVATE KEY-----).");
     }
 
+    // Optional while developing (Razorpay cannot reach localhost), required when live
+    if (!has("RAZORPAY_WEBHOOK_SECRET")) {
+        const message = "RAZORPAY_WEBHOOK_SECRET is missing (payment confirmation from Razorpay's servers).";
+        if (isProduction) problems.push(message); else warnings.push(message);
+    }
+
     if (isProduction) {
         if (has("JWT_SECRET") && env.JWT_SECRET.length < 32) {
             problems.push("JWT_SECRET is too short for production. Use at least 32 random characters.");

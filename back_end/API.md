@@ -108,6 +108,7 @@ The endpoints that take files (`POST /auth/signup`, `PATCH /users/me`, `POST /pr
 |---|---|---|---|
 | `POST` | `/payments/orders` | Logged in | Create the Razorpay order and reserve stock. Body `{ addressId }`. |
 | `POST` | `/payments/verify` | Logged in | Verify the payment signature. Body `{ razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId }`. |
+| `POST` | `/payments/webhook` | Razorpay only | Called by Razorpay's servers on `payment.captured` / `order.paid`. No cookie: proven by the `X-Razorpay-Signature` header (secret `RAZORPAY_WEBHOOK_SECRET`). Confirms the payment even if the browser never called `/verify`. |
 | `POST` | `/payments/release` | Logged in | Payment window closed without paying: give the held stock back. Body `{ razorpay_order_id }`. |
 
 ### Addresses

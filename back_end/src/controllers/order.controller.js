@@ -2,6 +2,7 @@ import Order from "../models/order.model.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { emitOrderStatusChanged } from "../socket/emitters.js";
 import { releaseOrderStock } from "../utils/inventory.js";
+import { refundOrder } from "../utils/refund.js";
 import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
 import { buildInvoiceData, getInvoiceBlockReason } from "../utils/invoice.js";
 import { renderInvoicePdf } from "../utils/invoicePdf.js";
@@ -155,11 +156,29 @@ export const updateOrderStatus = async (req, res) => {
             return sendError(res, 400, `Cannot change status from ${order.status} to ${status}.`);
         }
 
-        order.status = status;
-        if (status === "delivered") {
-            order.deliveredAt = new Date();
+        // "refunded" means the seller has the item back: send the money BEFORE saying so
+        if (status === "refunded") {
+            const result = await refundOrder(order._id);
+            if (result === "busy") return sendError(res, 409, "This refund is already being processed.");
+            if (result === "failed") return sendError(res, 502, "The refund could not be sent. Please try again.");
         }
-        await order.save();
+
+        // Change the status only if nobody else changed it in the meantime
+        const changes = { status };
+        if (status === "delivered") changes.deliveredAt = new Date();
+        const updated = await Order.findOneAndUpdate(
+            { _id: order._id, status: order.status },
+            { $set: changes },
+            { returnDocument: "after" }
+        );
+        if (!updated) {
+            return sendError(res, 409, "This order was just changed. Refresh and try again.");
+        }
+
+        // The seller turned the order down, so the buyer gets the money back
+        if (status === "rejected" || status === "cancelled") {
+            await refundOrder(order._id);
+        }
 
         // Give the stock back when the customer is not keeping the goods.
         // Safe to repeat: stock is only restored once per order.
@@ -173,9 +192,9 @@ export const updateOrderStatus = async (req, res) => {
 
         // Tell the other party (buyer, and the seller if an admin made the change).
         // The person who made the change is skipped: their screen already updated.
-        emitOrderStatusChanged(order, req.userId);
+        emitOrderStatusChanged(updated, req.userId);
 
-        return sendSuccess(res, 200, "Order Status Updated.", { order });
+        return sendSuccess(res, 200, "Order Status Updated.", { order: updated });
 
     } catch (error) {
         console.error(error);
@@ -206,8 +225,17 @@ export const cancelOrder = async (req, res) => {
             return sendError(res, 400, "Only placed or pending-approval orders can be cancelled.");
         }
 
-        order.status = "cancelled";
-        await order.save();
+        const updated = await Order.findOneAndUpdate(
+            { _id: order._id, status: order.status },
+            { $set: { status: "cancelled" } },
+            { returnDocument: "after" }
+        );
+        if (!updated) {
+            return sendError(res, 409, "This order was just changed. Refresh and try again.");
+        }
+
+        // If this fails the order stays cancelled and the background job retries the refund
+        await refundOrder(order._id);
 
         // Put the units back on the shelf (at most once)
         try {
@@ -217,9 +245,9 @@ export const cancelOrder = async (req, res) => {
         }
 
         // Notify the seller that the customer cancelled
-        emitOrderStatusChanged(order, req.userId);
+        emitOrderStatusChanged(updated, req.userId);
 
-        return sendSuccess(res, 200, "Order Cancelled Successfully.", { order });
+        return sendSuccess(res, 200, "Order Cancelled Successfully.", { order: updated });
 
     } catch (error) {
         console.error(error);

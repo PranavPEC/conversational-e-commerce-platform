@@ -108,7 +108,7 @@ The endpoints that take files (`POST /auth/signup`, `PATCH /users/me`, `POST /pr
 |---|---|---|---|
 | `POST` | `/payments/orders` | Logged in | Create the Razorpay order and reserve stock. Body `{ addressId }`. |
 | `POST` | `/payments/verify` | Logged in | Verify the payment signature. Body `{ razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId }`. |
-| `POST` | `/payments/webhook` | Razorpay only | Called by Razorpay's servers on `payment.captured` / `order.paid`. No cookie: proven by the `X-Razorpay-Signature` header (secret `RAZORPAY_WEBHOOK_SECRET`). Confirms the payment even if the browser never called `/verify`. |
+| `POST` | `/payments/webhook` | Razorpay only | Called by Razorpay's servers on `payment.captured` / `order.paid` / `refund.processed` / `refund.failed`. No cookie: proven by the `X-Razorpay-Signature` header (secret `RAZORPAY_WEBHOOK_SECRET`). Confirms the payment even if the browser never called `/verify`. |
 | `POST` | `/payments/release` | Logged in | Payment window closed without paying: give the held stock back. Body `{ razorpay_order_id }`. |
 
 ### Addresses
@@ -154,6 +154,10 @@ The endpoints that take files (`POST /auth/signup`, `PATCH /users/me`, `POST /pr
 | `GET` | `/seller/products` | Seller or admin | Your own products. Query: `page`, `limit`. |
 | `GET` | `/seller/orders` | Seller or admin | Orders that contain your products. Query: `page`, `limit`. |
 | `POST` | `/seller/kyc-documents` | Logged in | Upload KYC. Multipart form; files `aadharImage` and `panImage`. |
+
+## Refunds
+
+Refunds are automatic, one per order: when a paid order is cancelled or rejected, when a payment arrives after the item sold out, and when a seller moves a return from `return_approved` to `refunded` (item received). In that last case a failed refund answers `502` and the status does not change. Other failed refunds are retried in the background. The order carries `refundStatus` (`processing`, `pending`, `processed`, `failed`).
 
 ## Old URLs → new URLs
 

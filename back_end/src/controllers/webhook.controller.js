@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import Order from "../models/order.model.js";
 import { confirmCheckout } from "../utils/confirmPayment.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 
@@ -21,6 +22,14 @@ export const razorpayWebhook = async (req, res) => {
     try {
         const { event, payload } = JSON.parse(req.body.toString("utf8"));
         const payment = payload?.payment?.entity;
+
+        // Razorpay reports later how a refund ended
+        const refund = payload?.refund?.entity;
+        if ((event === "refund.processed" || event === "refund.failed") && typeof refund?.id === "string") {
+            const refundStatus = event === "refund.processed" ? "processed" : "failed";
+            await Order.updateMany({ refundId: refund.id }, { $set: { refundStatus } });
+            return sendSuccess(res, 200, "Event processed.");
+        }
 
         // payment.failed is ignored on purpose: the buyer can retry inside the same window
         if (!PAID_EVENTS.includes(event) || typeof payment?.order_id !== "string") {

@@ -2,6 +2,7 @@ import Order from "../models/order.model.js";
 import Cart from "../models/user.cart.js";
 import Coupon from "../models/coupon.model.js";
 import { reserveStock } from "./inventory.js";
+import { refundOrder } from "./refund.js";
 import { emitOrderCreated } from "../socket/emitters.js";
 
 // How long one caller may work on a checkout before another may take over (it probably crashed)
@@ -88,6 +89,7 @@ const settle = async (razorpayOrderId, razorpayPaymentId, anchorId) => {
 
     if (orders.some((o) => o.needsRefund)) {
         await done();
+        for (const order of orders.filter((o) => o.needsRefund)) await refundOrder(order._id);
         return { outcome: "needs_refund", orders };
     }
 

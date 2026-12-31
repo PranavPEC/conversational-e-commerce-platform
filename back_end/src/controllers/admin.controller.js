@@ -4,6 +4,7 @@ import Order from "../models/order.model.js";
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { emitSellerStatusChanged } from "../socket/emitters.js";
 import { parsePagination, buildPaginationMeta } from "../utils/pagination.js";
+import { toViewUrl } from "../utils/kyc.js";
 
 const SELLER_STATUS_TRANSITIONS = {
     pending: ["approved", "rejected"],
@@ -166,7 +167,16 @@ export const getSellerApplications = async (req, res) => {
         ]);
 
         return sendSuccess(res, 200, "Seller Applications Fetched Successfully.", {
-            sellers,
+            // Swap the stored private references for links that expire
+            sellers: sellers.map((seller) => {
+                const data = seller.toObject ? seller.toObject() : seller;
+                const documents = data.sellerDocuments;
+                if (documents?.submittedAt) {
+                    documents.aadharImage = toViewUrl(documents.aadharImage);
+                    documents.panImage = toViewUrl(documents.panImage);
+                }
+                return data;
+            }),
             pagination: buildPaginationMeta({ page, limit, totalItems }),
         });
 

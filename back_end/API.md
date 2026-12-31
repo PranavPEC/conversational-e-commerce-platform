@@ -153,7 +153,7 @@ The endpoints that take files (`POST /auth/signup`, `PATCH /users/me`, `POST /pr
 | `GET` | `/seller/dashboard` | Seller or admin | Your sales statistics. |
 | `GET` | `/seller/products` | Seller or admin | Your own products. Query: `page`, `limit`. |
 | `GET` | `/seller/orders` | Seller or admin | Orders that contain your products. Query: `page`, `limit`. |
-| `POST` | `/seller/kyc-documents` | Logged in | Upload KYC. Multipart form; files `aadharImage` and `panImage`. |
+| `POST` | `/seller/kyc-documents` | Logged in | Upload KYC. Multipart form; files `aadharImage` and `panImage`. Only the last 4 Aadhaar digits are stored; images are private, and `GET /admin/sellers` returns links that expire after 10 minutes. |
 
 ## Refunds
 

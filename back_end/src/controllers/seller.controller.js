@@ -5,6 +5,7 @@ import User from "../models/user.model.js"
 import uploadOnCloudinary, { UploadError } from "../config/cloudinary.js"
 import { sendSuccess, sendError } from "../utils/apiResponse.js";
 import { emitSellerApplicationSubmitted } from "../socket/emitters.js";
+import { maskAadhaar, toPrivateRef } from "../utils/kyc.js";
 
 export const getSellerDashboardStats = async (req, res) => {
     try {
@@ -112,18 +113,24 @@ export const submitSellerKycDocuments = async (req, res) => {
     if (!aadharNumber || !panNumber) {
       return sendError(res, 400, "Aadhar and PAN numbers are required.");
     }
+    if (!/^\d{12}$/.test(String(aadharNumber)) || !/^[A-Z]{5}\d{4}[A-Z]$/i.test(String(panNumber))) {
+      return sendError(res, 400, "Enter a valid 12-digit Aadhar number and PAN number.");
+    }
     if (!req.files?.aadharImage || !req.files?.panImage) {
       return sendError(res, 400, "Aadhar and PAN card images are required.");
     }
 
     // Both uploads must succeed, otherwise nothing is saved (a failure throws UploadError).
-    const [aadharImage, panImage] = await Promise.all([
-      uploadOnCloudinary(req.files.aadharImage[0]),
-      uploadOnCloudinary(req.files.panImage[0]),
+    // "authenticated" = the image cannot be opened by its address alone
+    const urls = await Promise.all([
+      uploadOnCloudinary(req.files.aadharImage[0], { type: "authenticated" }),
+      uploadOnCloudinary(req.files.panImage[0], { type: "authenticated" }),
     ]);
+    const [aadharImage, panImage] = urls.map(toPrivateRef);
+    if (!aadharImage || !panImage) throw new UploadError();
 
     user.sellerDocuments = {
-      aadharNumber,
+      aadharNumber: maskAadhaar(aadharNumber),
       aadharImage,
       panNumber,
       panImage,

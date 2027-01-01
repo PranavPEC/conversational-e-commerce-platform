@@ -17,6 +17,12 @@ import dotenv from "dotenv";
 import bcryptjs from "bcryptjs";
 dotenv.config();
 
+// Seeding creates accounts with publicly known passwords, so never on the live server
+if (process.env.NODE_ENV === "production") {
+    console.error("Refusing to seed: NODE_ENV is 'production'.");
+    process.exit(1);
+}
+
 import User from "../src/models/user.model.js";
 import Product from "../src/models/user.product.js";
 import Order from "../src/models/order.model.js";

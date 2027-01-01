@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { X } from 'lucide-react'
 import { createAddress, updateAddress } from '../../redux/reduxActions'
 import useToast from '../../utils/useToast'
@@ -42,7 +42,9 @@ function AddressForm({ isOpen, editingAddress, onClose }) {
     // ── Re-sync form fields every time the modal opens ──
     // Add mode → blank form. Edit mode → pre-filled from editingAddress.
     // Same "re-sync on open" pattern as PersonalInformationForm's isEditing effect.
-    useEffect(() => {
+    const [lastOpen, setLastOpen] = useState({ isOpen: false, editingAddress: null })
+    if (lastOpen.isOpen !== isOpen || lastOpen.editingAddress !== editingAddress) {
+        setLastOpen({ isOpen, editingAddress })
         if (isOpen) {
             if (editingAddress) {
                 setForm({
@@ -60,7 +62,7 @@ function AddressForm({ isOpen, editingAddress, onClose }) {
                 setForm(EMPTY_FORM)
             }
         }
-    }, [isOpen, editingAddress])
+    }
 
     if (!isOpen) return null
 

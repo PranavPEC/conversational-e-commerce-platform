@@ -4,6 +4,7 @@ import "@fontsource/plus-jakarta-sans";
 import './index.css'
 import "./i18n/i18n.js"
 import App from './App.jsx'
+import './config/sessionExpiry.js'
 import { preloadForPath } from './route/lazyPages.js'
 import { BrowserRouter } from 'react-router-dom'
 import { Provider } from "react-redux";

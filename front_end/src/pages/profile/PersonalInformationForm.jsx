@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+﻿import { useState } from 'react'
 import { updateUserProfile } from '../../redux/reduxActions'
 import useToast from '../../utils/useToast'
 import { useTranslation } from 'react-i18next'
@@ -37,7 +37,9 @@ function PersonalInformationForm({ userData, isEditing, avatarFile, onCancel, on
     const [saving, setSaving] = useState(false)
 
     // ── Re-sync fields every time edit mode is (re)entered ──
-    useEffect(() => {
+    const [lastSync, setLastSync] = useState({ isEditing: false, userData: null })
+    if (lastSync.isEditing !== isEditing || lastSync.userData !== userData) {
+        setLastSync({ isEditing, userData })
         if (isEditing) {
             setForm({
                 name: userData?.name || '',
@@ -46,7 +48,7 @@ function PersonalInformationForm({ userData, isEditing, avatarFile, onCancel, on
                 gender: userData?.gender || '',
             })
         }
-    }, [isEditing, userData])
+    }
 
     const handleChange = (field) => (e) => {
         setForm(prev => ({ ...prev, [field]: e.target.value }))

@@ -210,7 +210,7 @@ export const downloadInvoice = async (orderId) => {
             || `invoice-${orderId.slice(-6).toUpperCase()}.pdf`
         saveBlobAsFile(response.data, fileName)
     } catch (error) {
-        throw new Error(await getInvoiceErrorMessage(error))
+        throw new Error(await getInvoiceErrorMessage(error), { cause: error })
     }
 }
 

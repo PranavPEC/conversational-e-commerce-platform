@@ -67,14 +67,12 @@ function CheckoutModal({ onClose }) {
     }, [])
 
     // Auto-select default address (or first address) once list is loaded.
-    useEffect(() => {
-        if (!addresses || addresses.length === 0) {
-            setSelectedAddressId(null)
-            return
-        }
-        const defaultAddress = addresses.find(addr => addr.isDefault) || addresses[0]
-        setSelectedAddressId(defaultAddress._id)
-    }, [addresses])
+    const [lastAddresses, setLastAddresses] = useState(null)
+    if (addresses !== lastAddresses) {
+        setLastAddresses(addresses)
+        const defaultAddress = addresses?.find(addr => addr.isDefault) || addresses?.[0]
+        setSelectedAddressId(defaultAddress?._id ?? null)
+    }
 
     // Open Razorpay SDK when pendingOrder is set
     useEffect(() => {

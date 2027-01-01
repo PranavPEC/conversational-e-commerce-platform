@@ -28,13 +28,15 @@ function useProductSearch() {
     const [suggestionsLoading, setSuggestionsLoading] = useState(false)
 
     // ── Fetch search suggestions (max 5) ──
+    // An empty search box clears the old results (done while rendering, not in an effect)
+    if (!debouncedSearch && (suggestions.length > 0 || suggestionsOpen || suggestionsLoading)) {
+        setSuggestions([])
+        setSuggestionsOpen(false)
+        setSuggestionsLoading(false)
+    }
+
     useEffect(() => {
-        if (!debouncedSearch) {
-            setSuggestions([])
-            setSuggestionsOpen(false)
-            setSuggestionsLoading(false)
-            return
-        }
+        if (!debouncedSearch) return
 
         // `isActive` goes false when the text changes again (or the component unmounts)
         // before this request finishes, so a slow OLD response can never overwrite a newer one.

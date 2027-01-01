@@ -36,19 +36,26 @@ function ProductRail({ title, subtitle, products, loading, onProductClick, onSee
     // ── Reset position when breakpoint or product list changes ──
     // Double RAF: outer fires before paint, inner fires after — ensures
     // the no-transition jump is invisible before re-enabling animation.
-    useEffect(() => {
+    // Jump back to the start (without animation) while rendering, when the layout or list changes
+    const resetKey = `${visibleCount}|${canCarousel}|${products.length}|${isRTL}`
+    const [lastResetKey, setLastResetKey] = useState(null)
+    if (resetKey !== lastResetKey) {
+        setLastResetKey(resetKey)
         setIsTransitionEnabled(false)
         setCurrentIndex(canCarousel ? visibleCount : 0)
+    }
 
+    // Two frames later the jump has been painted, so animation can be switched back on
+    useEffect(() => {
+        let innerRaf
         const outerRaf = requestAnimationFrame(() => {
-            const innerRaf = requestAnimationFrame(() => {
-                setIsTransitionEnabled(true)
-            })
-            return () => cancelAnimationFrame(innerRaf)
+            innerRaf = requestAnimationFrame(() => setIsTransitionEnabled(true))
         })
-
-        return () => cancelAnimationFrame(outerRaf)
-    }, [visibleCount, canCarousel, products.length, isRTL])
+        return () => {
+            cancelAnimationFrame(outerRaf)
+            cancelAnimationFrame(innerRaf)
+        }
+    }, [resetKey])
 
     // ── Build display list: real items sandwiched between head/tail clones ──
     // Clone the last `visibleCount` items at the front and the first

@@ -55,7 +55,7 @@ function AddressesSection() {
         try {
             await deleteAddress(deleteTarget._id)
             setDeleteTarget(null)
-        } catch (error) {
+        } catch {
             // addressesError is already set by the action — surfaced below
         } finally {
             setDeleting(false)
@@ -66,7 +66,7 @@ function AddressesSection() {
         setSettingDefaultId(id)
         try {
             await setDefaultAddress(id)
-        } catch (error) {
+        } catch {
             // addressesError is already set by the action — surfaced below
         } finally {
             setSettingDefaultId(null)

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useEffectEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import useToast from "../../utils/useToast.js";
@@ -33,10 +33,6 @@ function VerifyOTP() {
             navigate(navigationStrings.FORGOT_PASSWORD);
         }
     }, [email, navigate]);
-
-    if (!email) {
-        return null;
-    }
 
     useEffect(() => {
         if (resendTimer <= 0) return;
@@ -103,21 +99,20 @@ function VerifyOTP() {
 
     // ── AutoSubmit OTP ──
 
+    // useEffectEvent reads the latest state without making the effect re-run for it
+    const autoSubmit = useEffectEvent(() => {
+        if (!loading) handleVerifyOTP();
+    });
+
     useEffect(() => {
+        if (!email || otp.join("").length !== 6 || otp.includes("")) return;
+        // Submit on the next tick, after this render has settled
+        const id = setTimeout(autoSubmit, 0);
+        return () => clearTimeout(id);
+    }, [email, otp]);
 
-    const enteredOTP = otp.join("");
-
-    if (
-        enteredOTP.length === 6 &&
-        !otp.includes("") &&
-        !loading
-    ) {
-
-        handleVerifyOTP();
-
-    }
-
-}, [otp]);
+    // Kept below every hook: hooks must run in the same order on each render
+    if (!email) return null;
 
     // ── Resend OTP ──
     const handleResendOTP = async () => {

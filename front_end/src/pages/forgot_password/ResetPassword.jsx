@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useEffectEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -46,19 +46,16 @@ function ResetPassword() {
         }
     }, [resetToken, navigate]);
 
-    if (!resetToken) {
-        return null;
-    }
-
     // ── Verify OTP Success Message ──
 
+    const announceSuccess = useEffectEvent((message) => showToast(message, "success"));
+
     useEffect(() => {
-
-        if (successMessage) {
-            showToast(successMessage,"success");
-        }
-
+        if (successMessage) announceSuccess(successMessage);
     }, [successMessage]);
+
+    // Kept below every hook: hooks must run in the same order on each render
+    if (!resetToken) return null;
 
     // ── Validations ──
     const _checkValidations = () => {
